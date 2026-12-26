@@ -147,7 +147,7 @@ func home():
 	var short_name=driver if driver.length()<=7 else driver.left(6)+"…"
 	ui.button(short_name,901,33,161,69,players.choose.bind(self),NAVY,"player",17).tooltip_text="Change player • "+driver
 	ui.panel(529,502,222,40,"#091b32ba",19)
-	ui.text("↔  Drag to turn",529,502,222,40,19,WHITE,1,false)
+	ui.text("Drag to turn",529,502,222,40,19,WHITE,1,false)
 	ui.button("",34,33,75,69,toggle_sound,NAVY,"mute" if opts.mute else "sound").tooltip_text = "Sound"
 	ui.button("",1074,33,75,69,records,NAVY,"cup").tooltip_text = "Records"
 	ui.button("",1168,33,75,69,settings,NAVY,"gear").tooltip_text = "Settings"
@@ -518,7 +518,7 @@ func update_hud(dt):
 	hud.notice.visible = msg!=""
 	hud.message.visible = msg!=""
 	hud.skip.visible = r.recovery<=180 and r.recovery>120 and not r.hidden
-	hud.hint.text = "W / ↑   Go      A D / ← →   Steer      S / ↓   Back" if not tutorial[0] else ("A D / ← →   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
+	hud.hint.text = "W / Up  Go    A D / Arrows  Steer    S / Down  Back" if not tutorial[0] else ("A D / Left Right   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
 	hud.hint.visible = opts.hints and not r.recovery and not r.start and r.elapsed<240 and not tutorial[1]
 	hud.hint_back.visible = hud.hint.visible
 	hud.frame.visible=r.opts.mirror

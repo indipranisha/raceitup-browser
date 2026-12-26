@@ -53,6 +53,6 @@ func _draw():
 		var n=tour.facing(tour.yaw)
 		draw_colored_polygon([p+n*10,p-n*6+n.orthogonal()*7,p-n*6-n.orthogonal()*7],Color("#ff5854"))
 	if return_arrow:
-		draw_string(preload("res://assets/nunito.ttf"),Vector2(552,270),"←",0,160,84,Color.GOLD)
+		draw_colored_polygon(PackedVector2Array([Vector2(552,238),Vector2(590,204),Vector2(590,225),Vector2(640,225),Vector2(640,251),Vector2(590,251),Vector2(590,272)]),Color.GOLD)
 	if view==1 and driver:
 		draw_string(preload("res://assets/russo.ttf"),Vector2(125,23),driver,0,302,22,Color.WHITE)
