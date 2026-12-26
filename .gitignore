@@ -13,3 +13,5 @@ Data/
 profile.json*
 game/addons/fmod/libs/
 __pycache__/
+.playwright-cli/
+output/playwright/

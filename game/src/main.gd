@@ -62,6 +62,7 @@ var tutorial = [false,false,false]
 
 
 func _ready():
+	if OS.has_feature("web"): Engine.max_fps=60
 	get_tree().auto_accept_quit = false
 	Input.use_accumulated_input=false
 	smoke = "--verify" in OS.get_cmdline_user_args() and OS.has_feature("editor")
@@ -141,7 +142,7 @@ func home():
 	introduction=false
 	ui.title()
 	updates.button()
-	updates.service.refresh_if_due(true)
+	if not OS.has_feature("web"): updates.service.refresh_if_due(true)
 	var driver=data.player if data.player else "Player"
 	var short_name=driver if driver.length()<=7 else driver.left(6)+"…"
 	ui.button(short_name,901,33,161,69,players.choose.bind(self),NAVY,"player",17).tooltip_text="Change player • "+driver
@@ -417,6 +418,7 @@ func _input(e):
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: rotating=-1
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not smoke:
+		if profile: profile.save()
 		if page=="race": pause()
 		elif page=="shuffle": home()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile and page!="closing":
@@ -664,7 +666,7 @@ func about():
 			hint.text = "Enter this address in your browser to visit."
 	,BLUE,"",24)
 	ui.button("Developer website",343,449,344,60,func(): OS.shell_open("https://prateekdubey.in/"),TEAL,"",21)
-	ui.button("GitHub",709,449,228,60,func(): OS.shell_open("https://github.com/indipranisha/RaceItUp"),BLUE,"",21)
+	ui.button("GitHub",709,449,228,60,func(): OS.shell_open("https://github.com/indipranisha/raceitup-browser"),BLUE,"",21)
 
 func toggle(key):
 	opts[key] = not opts[key]

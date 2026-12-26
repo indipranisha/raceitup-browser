@@ -14,9 +14,10 @@ func setup(game):
 	add_child(service)
 	service.changed.connect(refresh)
 	service.restart.connect(game.shutdown)
-	if not game.smoke: service.start.call_deferred()
+	if not game.smoke and not OS.has_feature("web"): service.start.call_deferred()
 
 func button():
+	if OS.has_feature("web"): return
 	var b=ui.button("Update",128,33,171,69,open,UI.NAVY,"update",23)
 	b.tooltip_text="Check for a new version"
 	dot=ui.panel(275,24,26,26,"#38ed82",13,3)

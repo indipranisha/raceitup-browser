@@ -16,4 +16,5 @@ static func folder():
 	return parent
 
 static func data_dir():
+	if OS.has_feature("web"): return "user://Data"
 	return folder().path_join("Data")

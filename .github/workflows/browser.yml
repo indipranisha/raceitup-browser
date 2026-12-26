@@ -1,0 +1,20 @@
+name: Build browser game
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['game/**', 'web/**', 'scripts/*web.sh', '.github/workflows/browser.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/setup_web.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raceitup-browser-run
+          path: dist/run/
+          include-hidden-files: true

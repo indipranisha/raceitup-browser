@@ -22,6 +22,9 @@ func configure(preset,adapter):
 	var modest = "intel" in name or "vega" in name or "radeon graphics" in name
 	ceiling = 1 if software else 3
 	tier = mini(ceiling,2 if modest else 3) if automatic else int(preset)
+	if OS.has_feature("web"):
+		ceiling=2
+		tier=mini(tier,ceiling)
 	reset_sample()
 
 func reset_sample():

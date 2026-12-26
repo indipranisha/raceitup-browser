@@ -58,7 +58,7 @@ func choose(game):
 		var menu=ui.select("Saved players",names,names.find(profile.data.player),365,442,369,func(_i): pass)
 		ui.button("Select",752,471,163,45,func(): apply.call(names[menu.selected]),UI.TEAL,"",20)
 	else:
-		ui.text("Read-only folder. Play without saving." if profile.read_only else "Names and scores stay on this computer.",333,448,614,52,19,"#a9deff")
+		ui.text("Read-only folder. Play without saving." if profile.read_only else "Names and scores stay in this browser.",333,448,614,52,19,"#a9deff")
 	field.grab_focus()
 
 func global_board(game):

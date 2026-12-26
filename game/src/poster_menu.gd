@@ -8,7 +8,7 @@ static func show_menu(main,message=""):
 	ui.heading("My posters",main.settings)
 	ui.panel(53,108,1174,568,UI.NAVY)
 	ui.text("My pictures   %d / 10"%ads.gallery.size(),86,129,405,45,26,UI.WHITE,0)
-	ui.text("Pictures stay on this computer",467,129,410,45,18,"#aaefff")
+	ui.text("Pictures stay in this browser",467,129,410,45,18,"#aaefff")
 	ui.button("Add pictures",920,125,264,51,choose.bind(main),UI.GREEN,"",22).disabled=ads.gallery.size()>=10
 	for i in 10:
 		var x=88+i%5*224
@@ -39,6 +39,13 @@ static func thumbnail(ui,texture,x,y,w,h):
 	ui.place(pic,x,y,w,h)
 
 static func choose(main):
+	if OS.has_feature("web"):
+		preload("browser_upload.gd").choose(main,func(path):
+			var message=main.world.ads.import_picture(path)
+			main.world.ads.refresh(main.profile)
+			main.profile.save()
+			show_menu(main,message),10)
+		return
 	var dialog=FileDialog.new()
 	dialog.access=FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode=FileDialog.FILE_MODE_OPEN_FILES

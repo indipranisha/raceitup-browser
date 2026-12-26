@@ -10,6 +10,10 @@ var warning = ""
 var recent_key=""
 func _init(location="",legacy="user://profile.json"):
 	file = location if location else Paths.data_dir().path_join("profile.json")
+	if OS.has_feature("web"):
+		data.options.graphics=1
+		data.options.blur=false
+		data.options.mirror=false
 	data.player=""
 	data.others={}
 	data.unlocked=0

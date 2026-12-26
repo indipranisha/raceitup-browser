@@ -375,6 +375,9 @@ func generate():
 
 func upload(logo):
 	is_logo = logo
+	if OS.has_feature("web"):
+		preload("browser_upload.gd").choose(self,import_image,5)
+		return
 	var dialog = FileDialog.new()
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
