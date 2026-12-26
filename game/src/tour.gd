@@ -1,0 +1,197 @@
+extends RefCounted
+# One continuous coordinate system in metres, shared by driving and scenery.
+const R=420.0
+const INNER=287.0
+const STEP=TAU/10
+const NAMES=["Paris","London","New York","Giza","Dubai","Agra","Swiss Alps","Mount Fuji","Sydney","Island Bay"]
+const BIOMES=[3,3,3,0,3,1,4,2,0,0]
+const DISTANCES=[-38,46,56,76,59,-46,141,132,42,34]
+const Spec=preload("vehicle_spec.gd")
+var pos=Vector2.ZERO
+var before=Vector2.ZERO
+var yaw=0.0
+var old_yaw=0.0
+var region=0
+var safe=Vector2.ZERO
+var safe_yaw=0.0
+var stars=[]
+var found={}
+var seen={}
+var vehicles=[]
+var crossing=false
+var link_angle=0.0
+var destination=0.0
+var gates=0
+var next_gate=0
+var gate_time=0
+var message=""
+var notice=0
+
+static func radial(a):
+	return Vector2(cos(a),-sin(a))
+static func angle(p):
+	return atan2(-p.y,p.x)
+static func facing(a):
+	return Vector2(-sin(a),-cos(a))
+static func zone(p):
+	return posmod(roundi(angle(p)/STEP),10)
+static func rise(p):
+	var t=clampf(1.0-p.distance_to(radial(6*STEP)*R)/201.0,0.0,1.0)
+	return 22*t*t*(3-2*t)
+static func point(p):
+	return Vector3(p.x,rise(p),p.y)
+static func centre(id):
+	return radial(id*STEP)*(R+DISTANCES[id])
+static func lane(p):
+	return R if p.length()>(R+INNER)/2 else INNER
+static func connector(p):
+	var a=angle(p)
+	return (roundf(a/STEP-0.5)+0.5)*STEP
+static func gate(i):
+	return radial((i+0.12)*STEP)*(R-5.25)
+func _init(r):
+	yaw=-0.266
+	pos=radial(yaw)*(R-5.25)
+	safe=pos
+	safe_yaw=yaw
+	before=pos
+	old_yaw=yaw
+	for i in 10:
+		stars.append(radial(i*STEP)*(R-5.25))
+		stars.append(radial((i+0.34)*STEP)*(INNER+2.0))
+		stars.append(radial((i+0.5)*STEP)*((R+INNER)*0.5))
+	# A sparse two-way highway. No traffic on the hidden loop or shortcuts.
+	for i in r.traffic.size():
+		var t=r.traffic[i]
+		t.orbit=yaw+(i+1.0)*TAU/(r.traffic.size()+1)
+		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+		t.before=t.pos
+		vehicles.append(t)
+
+func announce(text):
+	message=text
+	notice=110
+
+func restore(r):
+	crossing=false
+	pos=safe
+	yaw=safe_yaw
+	before=pos
+	old_yaw=yaw
+	for t in vehicles:
+		if t.pos.distance_to(pos)<60:
+			t.orbit+=0.5
+			t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+			t.before=t.pos
+
+func drive(r,dz,turn):
+	before=pos
+	old_yaw=yaw
+	if notice: notice-=1
+	var a=angle(pos)
+	var radius=pos.length()
+	var target=lane(pos)
+	var gap=radius-target
+	var road_angle=a if facing(a).dot(facing(yaw))>=0 else a+PI
+	var sign_travel=1 if dz>=0 else -1
+	var direction=signf(facing(a).dot(facing(road_angle)))
+
+	var steering=r.steer*clampf(0.29-absf(r.speed)*0.0017,0.051,0.265)
+	# A single tap toward a marked junction guides young drivers through
+	# the turn. Reverse cancels the assist so a driver can back out.
+	var link=connector(pos)
+	var ahead=angle_difference(a,link)*radius
+	var inward_turn=-1 if target==R else 1
+	if dz<0: crossing=false
+	if not crossing and (r.level<2 or r.opts.assist) and dz>0 and turn==inward_turn and direction>0 and absf(gap)<6 and ahead>=-2 and ahead<16:
+		crossing=true
+		link_angle=link
+		destination=INNER if target==R else R
+	if crossing:
+		var entry=link_angle+(PI/2 if destination==INNER else -PI/2)
+		var point_on_link=radial(link_angle)*move_toward(radius,destination-5.25,7.0)
+		var diff=point_on_link-pos
+		var desired=angle(diff)-PI/2 if diff.length()>.01 else entry
+		if absf(radius-(destination-5.25))<2.75:
+			desired=link_angle
+			if absf(angle_difference(yaw,desired))<.26: crossing=false
+		yaw=lerp_angle(yaw,desired,minf(.42,absf(dz)*.42))
+	# Free steering with gentle path following along either circular road.
+	elif not turn and absf(gap)<8.8 and absf(angle_difference(yaw,road_angle))<0.59:
+		# Follow road curvature at the driver's chosen lateral offset.
+		var centre=clampf(floorf(gap/3.5)*3.5+1.75,-5.25,5.25)
+		var correction=clampf((gap-centre)*.13,-.22,.22)*sign_travel if r.opts.assist else 0.0
+		yaw=road_angle+direction*(dz/(2.0*radius)+correction)
+	elif not turn and absf(angle_difference(a,connector(pos)))*radius<8.0:
+		var approach=connector(pos)+PI/2
+		if facing(approach).dot(facing(yaw))<0: approach+=PI
+		if absf(angle_difference(yaw,approach))<0.57:
+			yaw=lerp_angle(yaw,approach,minf(0.25,absf(dz)*0.24))
+	else: yaw-=steering*dz
+	var candidate=pos+facing(yaw)*dz
+	var distance=candidate.length()
+	var valid=distance>INNER-7.9 and distance<R+7.75
+	if distance>INNER+7.9 and distance<R-7.75:
+		var sideways=absf(angle_difference(angle(candidate),connector(candidate)))*distance
+		valid=sideways<9
+	# Soft turnback along beaches and lake shores, including at walking speed.
+	if not valid:
+		if absf(r.speed)>24 and not r.shield:
+			r.crash()
+			return
+		var inward=radial(a)*signf(target-radius)*sign_travel
+		yaw=lerp_angle(yaw,angle(inward)-PI/2,0.12)
+		candidate=before
+		if dz>0:
+			r.path-=dz
+			r.clean-=dz
+	pos=candidate
+	region=zone(pos)
+	if not crossing and absf(pos.length()-target)<6.5:
+		safe=radial(angle(pos))*(target-5.25)
+		safe_yaw=angle(pos)
+	for t in vehicles:
+		t.before=t.pos
+		t.orbit+=t.v/60.0/R
+		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+		if t.pos.distance_squared_to(pos)>81:
+			t.pass=false
+			continue
+		var axis=facing(t.orbit)
+		var hit=Spec.sweep(t.before-before,t.pos-pos,facing(yaw),axis,r.model,t.model)
+		if hit>=0:
+			if r.shield:
+				t.orbit+=0.65
+				t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+				t.before=t.pos
+				continue
+			pos=before.lerp(pos,maxf(0.0,hit-0.01))
+			t.pos=t.before.lerp(t.pos,maxf(0.0,hit-0.01))
+			r.crash()
+			return
+		if not t.pass and (t.before-before).dot(axis)*(t.pos-pos).dot(axis)<=0:
+			t.pass=true
+			if not r.shield and dz>0 and absf((t.pos-pos).dot(axis.orthogonal()))<Spec.WIDTH[t.model]+Spec.WIDTH[r.model]+0.75:
+				r.stats.passes+=1
+				r.events.append("pass")
+	if not seen.has(region):
+		seen[region]=true
+		if seen.size()==10: announce("All ten places!")
+	for i in stars.size():
+		if not found.has(i) and pos.distance_squared_to(stars[i])<14:
+			found[i]=true
+			r.events.append("stamp")
+			announce("All 30 stars!" if found.size()==30 else "Star!  %d / 30"%found.size())
+	if gate_time>0:
+		gate_time-=1
+		if gate_time==0: next_gate=0
+	if pos.distance_to(gate(next_gate))<5.7:
+		if next_gate==0: gate_time=60*240
+		next_gate=(next_gate+1)%10
+		announce("Gate %d / 10"%(next_gate if next_gate else 10))
+		r.events.append("tick")
+		if not next_gate:
+			gates+=1
+			gate_time=0
+			announce("World circuit!")
+			r.events.append("level")

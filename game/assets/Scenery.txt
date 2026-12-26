@@ -1,0 +1,40 @@
+Panoramas and surface textures • Poly Haven • CC0 1.0
+https://polyhaven.com/license
+
+Alps Field • Andreas Mischok • https://polyhaven.com/a/alps_field
+Ingwe Beach Sunny • Dario Barresi, Jenelle van Heerden • https://polyhaven.com/a/ingwe_beach_sunny
+Rolling Hills • Dimitrios Savva, Jarod Guest • https://polyhaven.com/a/rolling_hills
+Skylit Garage • Greg Zaal, Rico Cilliers • https://polyhaven.com/a/skylit_garage
+Snowy Hillside • Andreas Mischok • https://polyhaven.com/a/snowy_hillside
+Rooftop Day • Greg Zaal, Rico Cilliers • https://polyhaven.com/a/rooftop_day
+Clean Asphalt • Dimitrios Savva • https://polyhaven.com/a/clean_asphalt
+Coast Sand 01 • Rob Tuytel • https://polyhaven.com/a/coast_sand_01
+Grass Ground • Charlotte Baglioni • https://polyhaven.com/a/grass_ground
+Gravel Concrete • Dario Barresi, Charlotte Baglioni • https://polyhaven.com/a/gravel_concrete
+Grey Plaster • Rob Tuytel • https://polyhaven.com/a/grey_plaster
+Palm Bark • Charlotte Baglioni • https://polyhaven.com/a/palm_bark
+Snow 02 • Rob Tuytel • https://polyhaven.com/a/snow_02
+Fir Tree 01 • Rob Tuytel, Rico Cilliers • https://polyhaven.com/a/fir_tree_01
+Tree Small 02 • Rico Cilliers • https://polyhaven.com/a/tree_small_02
+Only the diffuse and opacity maps for twigs and leaves are used from these two model sets. All tree meshes are built in the game.
+
+Leather White • Rob Tuytel • https://polyhaven.com/a/leather_white
+Rosewood Veneer 02 • Jenelle van Heerden • https://polyhaven.com/a/rosewood_veneer_02
+Worn Asphalt • Amal Kumar • https://polyhaven.com/a/worn_asphalt
+Dark Wood • Dario Barresi, Dimitrios Savva, Rico Cilliers • https://polyhaven.com/a/dark_wood
+
+Vehicle meshes and material maps • Mint • CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Blue Hatchback Car • https://mint.gg/free-3d-models/blue-hatchback-car
+Blue SUV • https://mint.gg/free-3d-models/blue-suv
+Blue Pickup Truck • https://mint.gg/free-3d-models/blue-pickup-truck
+Blue Sedan Car • https://mint.gg/free-3d-models/blue-sedan-car
+Blue Minivan • https://mint.gg/free-3d-models/blue-minivan
+Geometry and textures separated from original GLBs. Rescaled and fitted with custom paint, badges, vinyl projection, lamps and animated wheels in RaceItUp. The minibus uses the passenger minivan body.
+
+Roadside models • Poly Haven • CC0 1.0
+Materials reassigned in the engine. Shrub uses diffuse and alpha textures.
+Painted Wooden Bench • Kirill Sannikov • https://polyhaven.com/a/painted_wooden_bench
+Rock 07 • Jenelle van Heerden • https://polyhaven.com/a/rock_07
+Shrub 04 • Rico Cilliers • https://polyhaven.com/a/shrub_04
+Street Lamp 02 • Josh Dean • https://polyhaven.com/a/street_lamp_02

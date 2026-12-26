@@ -1,0 +1,26 @@
+[configuration]
+entry_symbol = "fmod_library_init"
+compatibility_minimum = 4.2
+
+[libraries]
+macos  = "res://addons/fmod/libs/macos/libGodotFmod.macos.template_release.framework"
+linux.x86_64 = "res://addons/fmod/libs/linux/libGodotFmod.linux.template_release.x86_64.so"
+windows.x86_64 = "res://addons/fmod/libs/windows/libGodotFmod.windows.template_release.x86_64.dll"
+
+[dependencies]
+macos = {
+"libs/macos/libfmod.dylib": "",
+"libs/macos/libfmodstudio.dylib": ""
+}
+linux.x86_64 = {
+"libs/linux/libfmod.so": "",
+"libs/linux/libfmod.so.14": "",
+"libs/linux/libfmod.so.14.6": "",
+"libs/linux/libfmodstudio.so": "",
+"libs/linux/libfmodstudio.so.14": "",
+"libs/linux/libfmodstudio.so.14.6": ""
+}
+windows.x86_64 = {
+"libs/windows/fmod.dll": "",
+"libs/windows/fmodstudio.dll": ""
+}

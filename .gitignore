@@ -1,0 +1,15 @@
+.tools/
+game/.godot/
+dist/
+.DS_Store
+*.log
+# Local save data, staged packages and credentials never belong in releases.
+Data/
+.player/
+*.pem
+*.key
+*.p12
+.env*
+profile.json*
+game/addons/fmod/libs/
+__pycache__/

@@ -1,0 +1,930 @@
+extends Node
+const Car = preload("car.gd")
+const Run = preload("run.gd")
+const World = preload("world.gd")
+const UI = preload("ui.gd")
+const Profile = preload("profile.gd")
+const Sound = preload("sound.gd")
+const Dash = preload("dashboard.gd")
+const WEBSITE = "https://raceitup.prateekdubey.in"
+const NAVY = UI.NAVY
+const BLUE = UI.BLUE
+const GREEN = UI.GREEN
+const GOLD = UI.GOLD
+const RED = UI.RED
+const WHITE = UI.WHITE
+const TEAL = UI.TEAL
+const COLORS = ["#038eac","#d26a16","#14885f","#a94baf","#4877ce","#f066aa"]
+var players=preload("players.gd").new()
+var introduction=true
+var arrival
+var rotating=-1
+var keyboard_drive=false
+var world = World.new()
+var ui = UI.new()
+var sound = Sound.new()
+var profile
+var updates=preload("update_menu.gd").new()
+var data
+var opts
+var run
+var page = ""
+var mode = false
+var tier = 0
+var route = 0
+var active_slot=0
+var shuffle
+var random_session=false
+var drive_view=0
+var initial_clock=0
+const Shuffle=preload("shuffle.gd")
+
+var keys = {}
+var shifts = {}
+var touch = {}
+var fingers = {}
+const PAD_KEYS={"forward":[KEY_W,KEY_UP],"reverse":[KEY_S,KEY_DOWN],"left":[KEY_LEFT,KEY_A],"right":[KEY_RIGHT,KEY_D],"brake":[KEY_SPACE,KEY_NONE],"boost":[KEY_SHIFT,KEY_NONE]}
+var pads = {}
+var blocked_touch = {}
+
+var back = Callable()
+var dash
+var hud = {}
+
+var hint_time = 0
+var garage
+var smoke = false
+var record_index = 0
+var focus_memory = {}
+var prev_page = ""
+var gamepad_focus = false
+var tutorial = [false,false,false]
+
+
+func _ready():
+	get_tree().auto_accept_quit = false
+	Input.use_accumulated_input=false
+	smoke = "--verify" in OS.get_cmdline_user_args() and OS.has_feature("editor")
+	if smoke:
+		for suffix in ["",".bak",".tmp"]:
+			if FileAccess.file_exists("user://test-profile.json"+suffix): DirAccess.remove_absolute("user://test-profile.json"+suffix)
+	introduction=not smoke and not profile
+	if not profile: profile = Profile.new("user://test-profile.json" if smoke else "")
+	data = profile.data
+	opts = data.options
+	add_child(world)
+	world.ads.refresh(profile)
+	world.configure(opts.graphics)
+	add_child(ui)
+	add_child(sound)
+	sound.setup(opts,data.queue)
+	ui.on_press = func(): sound.fx("tap")
+	garage = preload("garage.gd").new()
+	add_child(garage)
+	garage.setup(self)
+	add_child(updates)
+	updates.setup(self)
+	tier = profile.open_level()
+	suggest()
+	home()
+	if smoke: verify.call_deferred()
+
+func suggest():
+	for j in Run.COURSES:
+		if not data.stamps.has(Run.stamp(tier,j)):
+			route = j
+			return
+	route = 0
+
+func screen(name,go_back=Callable()):
+	rotating=-1
+	if is_instance_valid(arrival): arrival.finish()
+	arrival=null
+	var f = get_viewport().gui_get_focus_owner()
+	if f and f is Button: focus_memory[page]=f.text
+	page = name
+	if name!="race": world.blur.visible=false
+	clear_controls()
+	ui.clear()
+	back = go_back
+	sound.paused = run!=null and name!="race"
+	sound.drive(null)
+	if gamepad_focus and name!="players": refocus.call_deferred(name)
+
+func refocus(name):
+	if name!=page or page=="race": return
+	for n in ui.get_children():
+		if n is Button and n.text and n.text==focus_memory.get(name) and not n.disabled:
+			n.grab_focus()
+			return
+	if ui.focus_first: ui.focus_first.grab_focus()
+
+func speak(t):
+	if not opts.voice or opts.mute or smoke or opts.speech==0: return
+	var voices = DisplayServer.tts_get_voices_for_language("en")
+	if voices: DisplayServer.tts_speak(t,voices[0],int(opts.speech),1.0,1.0,0,true)
+
+func home():
+	if is_instance_valid(world.mirror): world.mirror.free()
+	run = null
+	random_session=false
+	screen("home")
+	world.spin = 2.29
+	world.garage(data.cars[data.slot])
+	if introduction and data.player.is_empty():
+		players.choose(self)
+		return
+	if introduction and not opts.reduced:
+		arrival=preload("arrival.gd").new()
+		ui.add_child(arrival)
+		arrival.begin(world.car)
+	introduction=false
+	ui.title()
+	updates.button()
+	updates.service.refresh_if_due(true)
+	var driver=data.player if data.player else "Player"
+	var short_name=driver if driver.length()<=7 else driver.left(6)+"…"
+	ui.button(short_name,901,33,161,69,players.choose.bind(self),NAVY,"player",17).tooltip_text="Change player • "+driver
+	ui.panel(529,502,222,40,"#091b32ba",19)
+	ui.text("↔  Drag to turn",529,502,222,40,19,WHITE,1,false)
+	ui.button("",34,33,75,69,toggle_sound,NAVY,"mute" if opts.mute else "sound").tooltip_text = "Sound"
+	ui.button("",1074,33,75,69,records,NAVY,"cup").tooltip_text = "Records"
+	ui.button("",1168,33,75,69,settings,NAVY,"gear").tooltip_text = "Settings"
+	ui.button("My car",108,565,265,91,garage.open,"#bd611c","car",27)
+	ui.focus_first=ui.button("Drive",394,551,304,113,drive_menu,GREEN,"drive",41)
+	ui.button("Random Free Roam",719,565,453,91,random_roam,"#633db7","shuffle",28)
+	if data.stamps.size()==Run.LEVELS.size()*Run.COURSES.size(): ui.text("CHAMPION",440,151,400,42,27,GOLD)
+	if profile.warning: ui.text(profile.warning,390,671,500,40,22,NAVY)
+
+func world_tour():
+	mode=true
+	random_session=false
+	route=5
+	start()
+
+func random_roam():
+	if page!="home": return
+	screen("shuffle",home)
+	shuffle=Shuffle.new()
+	ui.add_child(shuffle)
+	shuffle.chosen.connect(begin_random,CONNECT_ONE_SHOT)
+	shuffle.build(ui,data.cars,world.env,opts.reduced,sound,randi())
+	ui.focus_first=ui.button("",37,36,72,66,home,NAVY,"back")
+
+func begin_random(slot,view,place,clock_tick):
+	if page!="shuffle": return
+	mode=true
+	route=place
+	active_slot=slot
+	drive_view=view
+	initial_clock=clock_tick
+	random_session=true
+	start()
+
+func toggle_sound():
+	opts.mute = not opts.mute
+	profile.save()
+	home()
+
+func drive_menu():
+	mode = false
+	tier = profile.open_level()
+	suggest()
+	maps()
+
+func maps():
+	random_session=false
+	screen("maps",home)
+	ui.heading("Pick your drive",home)
+	ui.button("Race",65,114,350,70,choose_mode.bind(false),GREEN if not mode else NAVY,"flag",31)
+	ui.button("Free Roam",459,114,360,70,choose_mode.bind(true),GREEN if mode else NAVY,"map",31)
+	ui.button("World Tour",863,114,350,70,world_tour,TEAL,"map",29)
+	for i in 5:
+		var x = 62+i*233
+		var locked = not mode and i>profile.open_level()
+		var t = "Level %d  •  %s"%[i+1,"Locked" if locked else "%d/6"%profile.count(i)]
+		if mode: t="Level %d\n%.2f km/h"%[i+1,Run.CAPS[i]]
+		var n = ui.button(t,x,223,220,63,pick_level.bind(i),BLUE if tier!=i else "#e7840b","",18 if mode else 21)
+		n.disabled = locked
+	for j in Run.COURSES.size():
+		var i=Run.COURSES[j]
+		var x=43+j*201
+		var y=319
+		ui.button("",x,y,189,183,pick_map.bind(i),COLORS[j],"",19).focus_mode=Control.FOCUS_NONE
+		var picture=TextureRect.new()
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.texture=load("res://assets/route%d.jpg"%i)
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		ui.place(picture,x+8,y+8,173,83)
+		ui.button(Run.MAPS[i],x+5,y+94,179,54,pick_map.bind(i),NAVY if route!=i else GREEN,"",18)
+		ui.text("Cleared!" if data.stamps.has(Run.stamp(tier,i)) else ("Selected" if route==i else ""),x,y+153,189,24,16)
+	ui.text(Run.LEVELS[tier]+"     /     "+("Endless drive" if mode else "1 lap   •   "+km(opts.length_m))+"     /     "+Run.MAPS[route],140,518,1000,48,23)
+	ui.focus_first = ui.button("Play",438,578,404,94,start,GREEN,"drive",43)
+	ui.button("Settings",941,592,225,65,settings,NAVY,"gear",21)
+
+func choose_mode(v):
+	mode = v
+	if route==5: route=0
+	if not mode: tier = mini(tier,profile.open_level())
+	maps()
+
+func pick_level(i):
+	tier = i
+	if not mode: suggest()
+	maps()
+func pick_map(i):
+	route = i
+	speak(Run.MAPS[i])
+	maps()
+
+func start():
+	if not random_session:
+		active_slot=data.slot
+		drive_view=int(opts.view)
+		initial_clock=data.clock
+	run=Run.new(opts,tier,route,mode,initial_clock,randi(),int(data.cars[active_slot].model))
+	run.random_drive=random_session
+	run.opts.view=drive_view
+	if random_session: run.start=0
+	tutorial = [false,false,false]
+	make_hud(true)
+	sound.vehicle=int(data.cars[active_slot].model)
+	sound.fx("go" if random_session else "tick")
+	speak("Go" if random_session else "Ready")
+
+func make_hud(fresh):
+	screen("race",pause)
+	dash = Dash.new()
+	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(dash)
+	dash.driver = data.cars[active_slot].name
+	hud = {}
+	hud.frame = ui.panel(458,16,364,108,NAVY,16,3)
+	var mirror = TextureRect.new()
+	mirror.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mirror.flip_h = true
+	ui.place(mirror,465,23,350,94)
+	hud.mirror = mirror
+	mirror.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if fresh:
+		if is_instance_valid(world.mirror): world.mirror.free()
+		var vp = SubViewport.new()
+		vp.size = Vector2i(490,132)
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(vp)
+		world.driving(data.cars[active_slot],run,vp)
+	mirror.texture = world.mirror.get_texture()
+	ui.panel(24,25,322,78,"#102c50da",19)
+	hud.region=ui.text(Run.MAPS[route],44,30,283,32,21,WHITE,0)
+	hud.time=ui.text("",44,60,284,32,18,"#a9f6ff",0)
+	hud.line=ui.panel(42,93,280,5,"#41e4bb",3)
+	ui.button("",838,28,61,63,players.choose.bind(self),NAVY,"player").tooltip_text="Change player • "+data.player
+	ui.button("",1178,25,74,70,pause,NAVY,"pause")
+	ui.button("",1088,25,74,70,change_view,NAVY,"camera")
+	ui.button("",998,25,74,70,honk,NAVY,"sound")
+	hud.light = ui.button("",908,25,74,70,lights,NAVY,"lamp")
+	if run.roam:
+		hud.score=ui.text("",192,59,132,32,18,GOLD,2)
+	else:
+		hud.timer=ui.text("",241,29,84,31,17,"#a9c8de",2)
+		hud.region.size.x=196
+		hud.region.add_theme_font_size_override("font_size",17)
+		hud.time.add_theme_font_size_override("font_size",23)
+		hud.time.add_theme_color_override("font_color",WHITE)
+	hud.info = ui.text("",870,105,380,44,21,WHITE,2)
+	hud.info.add_theme_constant_override("outline_size",8)
+	hud.info.add_theme_color_override("font_outline_color",Color(NAVY))
+	hud.speed=ui.text("",584,630,112,54,39)
+	touch_button("left",29,584,92,90,"back","")
+	touch_button("right",140,584,92,90,"next","")
+	touch_button("brake",853,586,96,88,"","Stop",RED)
+	touch_button("reverse",969,586,101,88,"","Back")
+	touch_button("forward",1091,559,144,115,"","Go",GREEN)
+	touch_button("boost",1111,457,104,80,"boost","","#e68012")
+	hud.notice = ui.panel(434,218,412,118,"#0d244bed",30,4)
+	hud.message = ui.text("",435,220,410,112,45)
+	hud.skip = ui.button("Skip",545,357,190,62,skip_repair,BLUE)
+	hud.hint_back = ui.panel(347,142,586,49,"#11294bea",17)
+	hud.hint = ui.text("",349,142,582,49,19,WHITE)
+	update_hud(0)
+func touch_button(action,x,y,w,h,symbol,label,col=NAVY):
+	var n = ui.button(label,x,y,w,h,Callable(),col,symbol,24)
+	pads[action]=n
+	n.focus_mode = Control.FOCUS_NONE
+	n.button_down.connect(func(): touch[action]=true)
+	n.button_up.connect(func(): touch.erase(action))
+
+func change_view():
+	drive_view=(drive_view+1)%4
+	run.opts.view=drive_view
+	if not random_session: opts.view=drive_view
+	speak(["Chase","Cockpit","Bonnet","Bumper"][drive_view])
+	hint_time = 100
+	profile.save()
+
+func toggle_mirror():
+	opts.mirror=not opts.mirror
+	run.opts.mirror=opts.mirror
+	sound.fx("tap")
+	profile.save()
+	if page=="pause": pause()
+
+func honk():
+	sound.horn(int(data.cars[active_slot].horn))
+
+func lights():
+	run.lamps = not run.lamps
+	sound.fx("tap")
+
+func skip_repair():
+	if run.recovery<=180 and run.recovery>120: run.hidden = true
+
+func clear_controls():
+	keys.clear()
+	shifts.clear()
+	touch.clear()
+	pads.clear()
+	fingers.clear()
+	blocked_touch.clear()
+
+func down(action,a,b=KEY_NONE):
+	return touch.has(action) or action in fingers.values() or keys.has(a) or keys.has(b)
+
+func _input(e):
+	if page=="closing": return
+	if page=="home":
+		if (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT) or e is InputEventScreenTouch:
+			var id=e.index if e is InputEventScreenTouch else 10000
+			if not e.pressed and rotating==id: rotating=-1
+			elif e.pressed and e.position.y>150 and e.position.y<545:
+				rotating=id
+				if is_instance_valid(arrival): arrival.finish(); arrival=null
+		elif (e is InputEventMouseMotion and rotating==10000) or (e is InputEventScreenDrag and rotating==e.index):
+			world.spin+=e.relative.x*.012
+			world.car.rotation.y=world.spin
+			return
+	if page=="race" and (e is InputEventMouseMotion or e is InputEventMouseButton or e is InputEventScreenTouch):
+		keyboard_drive=false
+	if page=="garage" and garage.interact(e): return
+	if page=="race" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		var tracked=fingers.has(e.index)
+		fingers.erase(e.index)
+		if e is InputEventScreenTouch and not e.pressed:
+			blocked_touch.erase(e.index)
+		elif not blocked_touch.has(e.index):
+			for action in pads:
+				if pads[action].get_global_rect().has_point(e.position):
+					fingers[e.index]=action
+					tracked=true
+					break
+		if tracked: get_viewport().set_input_as_handled()
+		return
+	if not e is InputEventKey: return
+	if not e.pressed:
+		if e.keycode==KEY_SHIFT:
+			shifts.erase(e.location)
+			if shifts: return
+		keys.erase(e.keycode)
+		return
+	if e.echo: return
+	if e.keycode==KEY_ESCAPE and back.is_valid():
+		get_viewport().set_input_as_handled()
+		back.call()
+		return
+	if page=="pause" and e.keycode==KEY_M:
+		toggle_mirror()
+		return
+	if page!="race":
+		if not get_viewport().gui_get_focus_owner() and ui.focus_first and e.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER]:
+			gamepad_focus = true
+			ui.focus_first.grab_focus()
+			if e.keycode==KEY_ENTER: ui.focus_first.pressed.emit()
+			get_viewport().set_input_as_handled()
+		return
+	get_viewport().set_input_as_handled()
+	if e.keycode in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+		keyboard_drive=true
+	if e.keycode==KEY_SHIFT: shifts[e.location]=true
+	keys[e.keycode] = true
+	match e.keycode:
+		KEY_L: lights()
+		KEY_H: honk()
+		KEY_V: change_view()
+		KEY_M: toggle_mirror()
+		KEY_ENTER: skip_repair()
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: rotating=-1
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not smoke:
+		if page=="race": pause()
+		elif page=="shuffle": home()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile and page!="closing":
+		shutdown()
+
+func shutdown():
+	if page=="closing": return
+	if profile:
+		if run: profile.record(run)
+		else: profile.save()
+	page="closing"
+	sound.shutdown()
+	await sound.drain()
+	get_tree().quit()
+
+func _physics_process(_dt):
+	if page!="race": return
+	var turn = int(down("right",KEY_D,KEY_RIGHT))-int(down("left",KEY_A,KEY_LEFT))
+	run.step(down("forward",KEY_W,KEY_UP),down("reverse",KEY_S,KEY_DOWN),turn,down("brake",KEY_SPACE),down("boost",KEY_SHIFT))
+	if run.speed>0: tutorial[0]=true
+	if run.direction: tutorial[1]=true
+	if run.speed<0: tutorial[2]=true
+	for event in run.events:
+		if event=="hit":
+			# Preserve throttle only. Boost and steering require a new press.
+			shifts.clear()
+			for key in keys.keys():
+				if not key in [KEY_W,KEY_UP]: keys.erase(key)
+			for id in fingers.keys():
+				if fingers[id]!="forward":
+					blocked_touch[id]=true
+					fingers.erase(id)
+			for action in touch.keys():
+				if action!="forward": touch.erase(action)
+		if event=="go": speak("Go")
+		if event=="pass": hint_time = -80
+		sound.fx(event,run.gear)
+	run.events.clear()
+	if hint_time: hint_time += -1 if hint_time>0 else 1
+	if run.finished: results()
+
+func _process(dt):
+	if page=="race": update_hud(dt)
+	elif page=="garage": garage.animate(dt)
+
+func km(metres):
+	return "%.2f km"%(metres/1000.0)
+
+func clock(ticks):
+	return "%d:%02d"%[int(ticks/3600.0),int(ticks/60.0)%60]
+
+func update_hud(dt):
+	var r = run
+	world.draw_race(r,drive_view,dt)
+	sound.drive(r)
+	dash.view = drive_view
+	dash.gear=r.gear_label()
+	dash.return_arrow = not r.recovery and not r.tour and r.x>0.25
+	for key in pads:
+		pads[key].modulate=Color("#b9edff") if down(key,PAD_KEYS[key][0],PAD_KEYS[key][1]) else Color.WHITE
+		if keyboard_drive and not fingers and not touch:
+			pads[key].modulate.a=.09 if r.speed!=0 else .45
+	dash.speed=r.speed
+	dash.charge=r.fuel/6000.0
+	dash.power=r.boost_power
+	dash.queue_redraw()
+	if mode:
+		hud.time.text=km(r.path)
+	else:
+		# Truncate rather than announcing 2.00 km five metres early.
+		hud.time.text="%.2f / %s"%[floorf(r.progress_m()/10.0)/100.0,km(r.finish_m)]
+		hud.timer.text=clock(r.elapsed)
+	if r.roam: hud.score.text=str(r.score())+" pts"
+	if r.tour:
+		var t=r.tour
+		hud.region.text=t.NAMES[t.region]
+		hud.score.text="%d / 30 ★"%t.found.size()
+		if t.gate_time: hud.region.text+="   "+clock(t.gate_time)
+		dash.tour=t
+	hud.line.visible = not mode
+	hud.line.size.x = 280*clampf(r.progress_m()/r.finish_m,0,1)
+	hud.speed.visible=drive_view!=1
+	hud.speed.text=str(roundi(absf(r.speed)))
+	hud.light.modulate = Color("#ffdf61") if r.lamps else Color.WHITE
+	hud.info.text = ["Chase","Cockpit","Bonnet","Bumper"][drive_view] if hint_time>0 else ("Near miss!" if hint_time<0 else "")
+	if r.tour and r.tour.notice: hud.info.text=r.tour.message
+	if r.shield:
+		hud.info.text="Shield  %d"%ceili(r.shield/60.0)
+		hud.info.add_theme_color_override("font_color",Color("#ffdb74"))
+	else: hud.info.add_theme_color_override("font_color",WHITE)
+	var msg = ""
+	if r.start: msg = str(ceili(r.start/60.0))
+	elif r.recovery>120 and not r.hidden: msg = "Repairing..."
+	elif r.recovery and r.recovery<=120: msg = str(ceili(r.recovery/60.0))
+	elif r.elapsed<40 or r.shield>265: msg = "Go!"
+	hud.message.text = msg
+	hud.notice.visible = msg!=""
+	hud.message.visible = msg!=""
+	hud.skip.visible = r.recovery<=180 and r.recovery>120 and not r.hidden
+	hud.hint.text = "W / ↑   Go      A D / ← →   Steer      S / ↓   Back" if not tutorial[0] else ("A D / ← →   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
+	hud.hint.visible = opts.hints and not r.recovery and not r.start and r.elapsed<240 and not tutorial[1]
+	hud.hint_back.visible = hud.hint.visible
+	hud.frame.visible=r.opts.mirror
+	hud.mirror.visible=r.opts.mirror
+	var width = 466 if r.speed<0 else 350
+	hud.mirror.size = Vector2(width,width*0.269)
+	hud.mirror.position.x = 640-width*0.5
+	hud.frame.position = hud.mirror.position-Vector2(7,7)
+	hud.frame.size = hud.mirror.size+Vector2(14,14)
+
+func pause():
+	world.mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	screen("pause",resume)
+	ui.heading("Pit stop",resume)
+	ui.text("%s   •   %d near misses   •   Top %d km/h"%[km(run.progress_m()),run.stats.passes,roundi(run.stats.peak)],531,31,692,54,21,"#a9f6ff",2)
+	ui.focus_first = ui.button("Resume",417,141,446,95,resume,GREEN,"drive",40)
+	ui.button("Restart",245,279,378,76,confirm.bind(start),BLUE,"flag",29)
+	ui.button("Settings",656,279,378,76,settings,NAVY,"gear",29)
+	ui.button("Garage",245,389,378,76,confirm.bind(garage.open),TEAL,"car",29)
+	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"back",29)
+	ui.button("M   Mirror   "+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
+	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
+	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates],124,574,1032,44,20)
+	ui.text("L   Lights     •     H   Horn     •     V   Camera     •     Space   Brake     •     Shift + W   Nitrox",35,611,1210,56,22)
+
+func resume():
+	make_hud(false)
+
+func confirm(action):
+	screen("confirm",pause)
+	ui.heading("Leave this drive?",pause)
+	ui.text("Your Free Roam records will be saved." if mode else "This unfinished race won't earn a stamp.",120,218,1040,70,30)
+	ui.button("Keep driving",239,350,380,88,resume,GREEN)
+	ui.button("Leave",661,350,380,88,leave.bind(action),RED)
+
+func leave(action):
+	profile.record(run)
+	select_recent()
+	run = null
+	world.mirror.free()
+	if action!=start:
+		if route==5: route=0
+		random_session=false
+		if action!=home: world.garage(data.cars[data.slot])
+	action.call()
+
+func results():
+	var wins = profile.record(run)
+	select_recent()
+	var result = run.result()
+	run = null
+	world.mirror.free()
+	screen("results",home)
+	speak("New personal best!" if wins else "Great drive!")
+	var completed = profile.count(tier)==Run.COURSES.size()
+	sound.fx("level" if completed else "stamp")
+	ui.heading("Champion!" if completed and tier==4 else ("Level cleared!" if completed else "Map cleared!"),home)
+	ui.panel(207,132,866,356,NAVY,34,3)
+	ui.text(Run.MAPS[route],220,160,840,68,47,GOLD)
+	ui.text("Level %d     •     %d of 6 stamps"%[tier+1,profile.count(tier)],230,239,820,46,27)
+	ui.text("%s      •      %s      •      %d km/h"%[km(result.metres),precise_clock(result.time),result.peak],226,310,828,54,32)
+	ui.text("New personal best!" if wins else "Great driving!",240,390,800,64,36,"#56f2c2")
+	if wins: ui.button("",248,379,76,70,records,GOLD,"cup")
+	ui.focus_first = ui.button("Next map",475,551,330,90,advance,GREEN,"next",32)
+	ui.button("Again",147,560,273,75,start,BLUE)
+	ui.button("Home",861,560,273,75,home,NAVY)
+
+func advance():
+	if profile.count(tier)==Run.COURSES.size():
+		tier = mini(4,tier+1)
+	suggest()
+	start()
+
+func settings():
+	if page not in ["settings","about","graphics","posters","remove_poster"]: prev_page=page
+	screen("settings",settings_back)
+	ui.heading("Settings",settings_back)
+	ui.panel(50,112,1180,545,NAVY)
+	var labels = ["Assisted cruise","Lane centring","Weaving traffic","Automatic lights","Reduced motion","Show hints","Spoken cues","Mute"]
+	var ids = ["cruise","assist","weave","auto_lights","reduced","hints","voice","mute"]
+	for i in ids.size():
+		var key = ids[i]
+		var b = ui.button(labels[i]+("     ON" if opts[key] else "     OFF"),83+(i%2)*373,143+floori(i/2.0)*85,353,63,toggle.bind(key),GREEN if opts[key] else "#335079","",20)
+		b.disabled = run!=null and i<4
+	ui.select("Race distance",Run.LENGTHS.map(func(m): return km(m)),Run.LENGTHS.find(int(opts.length_m)),847,133,335,func(i): opts.length_m=Run.LENGTHS[i]).disabled = run!=null
+	ui.select("Maximum speed",Run.LIMITS.map(func(v): return "Full speed" if v==Run.FULL_SPEED else str(v)+" km/h"),Run.LIMITS.find(int(opts.limit)),847,223,335,func(i): opts.limit=Run.LIMITS[i]).disabled=run!=null
+	for j in 2:
+		var id = ["sound","music"][j]
+		ui.text(["Sound effects","Music"][j],847,323+72*j,320,28,20,WHITE,0)
+		var slider = HSlider.new()
+		slider.value = opts[id]
+		slider.value_changed.connect(func(v): opts[id]=v)
+		ui.place(slider,847,350+j*72,335,34)
+	ui.button("Posters",85,488,214,46,open_posters,TEAL,"",19).disabled=run!=null
+	ui.text(Sound.SONGS[sound.track][0],310,489,258,46,17,"#aceeff")
+	ui.button("About",584,488,210,46,about,BLUE,"",20)
+	ui.button("Auto slow    "+("ON" if opts.slow or tier<2 else "OFF"),439,555,355,70,toggle.bind("slow"),GREEN if opts.slow or tier<2 else BLUE,"",21).disabled=run!=null or tier<2
+	ui.button("Skip track",841,476,338,56,func(): sound.skip(); settings(),BLUE)
+	ui.button("Graphics & voice",85,555,338,70,graphics,BLUE,"gear",21)
+	ui.text("Auto slow is always on in Levels 1 and 2.",436,626,360,28,15)
+	ui.button("Done",841,555,338,70,settings_back,GREEN)
+func graphics():
+	screen("graphics",settings)
+	ui.heading("Graphics & voice",settings)
+	ui.panel(174,121,932,520,NAVY)
+	var quality=world.quality
+	ui.text(quality.device,212,145,850,41,24,"#aceeff")
+	ui.select("Graphics quality",quality.NAMES,int(opts.graphics),236,220,362,change_quality)
+	var desc=["Automatic","Low","Balanced","High"][quality.tier]
+	ui.text("Active   /   "+desc,620,233,412,50,23)
+	var enabled=opts.blur and not opts.reduced and quality.tier>1
+	ui.button("Motion blur   "+("ON" if opts.blur else "OFF"),236,319,363,64,change_blur,GREEN if enabled else BLUE,"",22)
+	ui.text("Off in Reduced motion" if opts.reduced else ("Off on Low" if quality.tier==1 else "Follows driving speed"),610,319,425,64,21)
+	ui.text("Spoken cue volume",232,410,363,56,22,WHITE,0)
+	var speech=HSlider.new()
+	speech.value=opts.speech
+	speech.value_changed.connect(func(v): opts.speech=int(v))
+	ui.place(speech,621,422,404,33)
+	ui.text("Auto lowers graphics if the game slows down.",211,462,858,54,22)
+	ui.button("Done",446,538,388,70,settings,GREEN)
+
+func change_quality(i):
+	opts.graphics=i
+	if run: run.opts.graphics=i
+	world.configure(i)
+	graphics()
+
+func change_blur():
+	opts.blur=not opts.blur
+	if run: run.opts.blur=opts.blur
+	graphics()
+
+func open_posters():
+	preload("poster_menu.gd").show_menu(self)
+
+func about():
+	screen("about",settings)
+	ui.heading("About",settings)
+	ui.panel(285,159,710,402,NAVY)
+	ui.text("RaceItUp",323,190,634,67,50,GOLD)
+	ui.text("Version "+str(ProjectSettings.get_setting("application/config/version")),323,258,634,38,21)
+	var hint=ui.text("Open the game website in your browser",323,309,634,37,19,"#aceeff")
+	ui.button(WEBSITE,343,354,594,64,func():
+		if OS.shell_open(WEBSITE) != OK:
+			hint.text = "Enter this address in your browser to visit."
+	,BLUE,"",24)
+	ui.button("Developer website",343,449,344,60,func(): OS.shell_open("https://prateekdubey.in/"),TEAL,"",21)
+	ui.button("GitHub",709,449,228,60,func(): OS.shell_open("https://github.com/indipranisha/RaceItUp"),BLUE,"",21)
+
+func toggle(key):
+	opts[key] = not opts[key]
+	if run: run.opts[key] = opts[key]
+	if key=="voice": speak("Ready to drive")
+	if key in ["voice","mute"] and (not opts.voice or opts.mute): DisplayServer.tts_stop()
+	settings()
+func settings_back():
+	profile.save()
+	if run: pause()
+	elif prev_page=="maps": maps()
+	else: home()
+
+var show_last=false
+
+func select_recent():
+	record_index=maxi(0,data.records.keys().find(profile.recent_key))
+	show_last=false
+
+func precise_clock(ticks):
+	var hundredths=roundi(ticks*100.0/60.0)
+	return "%d:%02d.%02d"%[hundredths/6000,(hundredths/100)%60,hundredths%100]
+
+func records():
+	screen("records",home)
+	ui.heading("Leaderboard",home)
+	ui.button("Personal",747,36,219,55,records,GREEN,"",22)
+	ui.button("Global",979,36,220,55,players.global_board.bind(self),BLUE,"",22)
+	ui.text(data.player+"   •   "+("Last drive" if show_last else "Personal bests"),143,87,607,32,20,"#a9deff",0,false)
+	var ids = data.records.keys()
+	if not ids:
+		ui.text("Finish a race or take a Free Roam drive!",100,240,1080,70,37)
+		ui.button("Drive",469,380,342,85,drive_menu,GREEN,"drive",35)
+		return
+	record_index = clampi(record_index,0,ids.size()-1)
+	var record = data.records[ids[record_index]]
+	ui.panel(98,125,1084,465,NAVY)
+	ui.select("Drive",ids,record_index,157,144,953,func(i): record_index=i; records())
+	var labels = {"time":"Best finish","split":"First 500 m","passes":"Near misses","peak":"Top km/h","average":"Average km/h","metres":"Distance","clean":"Clean distance","hits":"Fewest bumps","nitro":"Boost time"}
+	var i = 0
+	for metric in labels:
+		var free_score=metric=="time" and " · Free · " in ids[record_index]
+		var key="score" if free_score else metric
+		var x = 128+(i%3)*348
+		var y = 238+floori(i/3.0)*111
+		ui.text("Best score" if free_score else ("Bumps" if show_last and key=="hits" else labels[key]),x,y,325,30,21,"#9cebf6")
+		var stats = record.get(key)
+		var value = "—"
+		var total=record.get("last",{}).get(key) if show_last else stats.value if stats else null
+		if total!=null and (key!="split" or total>0):
+			value = precise_clock(total) if key in ["time","split","nitro"] else km(total) if key in ["metres","clean"] else "%.1f"%total if key in ["peak","average"] else str(int(total))
+		ui.text(value,x,y+27,325,45,32)
+		if stats and not show_last: ui.text(stats.car+"  •  "+stats.date,x,y+72,325,21,14,"#abd2ed")
+		i+=1
+	ui.button("Personal bests" if show_last else "Last drive",323,612,298,64,func(): show_last=not show_last; records(),BLUE)
+	ui.button("Clear records",660,612,298,64,clear_prompt,RED)
+func clear_prompt():
+	screen("clear",records)
+	ui.heading("Clear your records?",records)
+	ui.text("Only your scores will be cleared. Cars and stamps will stay.",120,205,1040,70,32)
+	ui.button("Cancel",298,372,315,78,records,GREEN)
+	ui.button("Clear",661,372,315,78,clear_records,RED)
+
+func clear_records():
+	var previous=data.records
+	data.records={}
+	if not profile.save():
+		data.records=previous
+		ui.text("Could not save. Records kept.",120,472,1040,56,25)
+		return
+	show_last=false
+	record_index=0
+	records()
+
+func send_key(key,pressed):
+	var e = InputEventKey.new()
+	e.keycode=key
+	e.pressed=pressed
+	Input.parse_input_event(e)
+
+func snap(label):
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../.tools/"+label+".png"))
+
+func smoke_press(id,action,down_now):
+	var e=InputEventScreenTouch.new()
+	e.index=id
+	e.pressed=down_now
+	e.position=pads[action].get_global_rect().get_center()
+	_input(e)
+
+func verify():
+	await snap("home")
+	maps()
+	await snap("maps")
+	settings()
+	await snap("settings")
+	graphics()
+	await snap("graphics")
+	settings()
+	about()
+	await snap("about")
+	start()
+	run.start = 0
+	run.world = 8000
+	smoke_press(0,"forward",true)
+	smoke_press(1,"right",true)
+	assert(down("forward",KEY_W) and down("right",KEY_D))
+	smoke_press(0,"forward",false)
+	assert(not down("forward",KEY_W) and down("right",KEY_D))
+	smoke_press(1,"right",false)
+	var modifier=InputEventKey.new()
+	modifier.keycode=KEY_SHIFT
+	modifier.pressed=true
+	modifier.location=KEY_LOCATION_LEFT
+	_input(modifier)
+	modifier.location=KEY_LOCATION_RIGHT
+	_input(modifier)
+	modifier.pressed=false
+	_input(modifier)
+	assert(down("boost",KEY_SHIFT))
+	modifier.location=KEY_LOCATION_LEFT
+	_input(modifier)
+	assert(not down("boost",KEY_SHIFT))
+	send_key(KEY_W,true)
+	await get_tree().create_timer(1.2).timeout
+	await snap("chase")
+	assert(run.speed>0)
+	send_key(KEY_SHIFT,true)
+	send_key(KEY_D,true)
+	await get_tree().create_timer(0.29).timeout
+	assert(run.boost and run.x> -5.25)
+	send_key(KEY_SHIFT,false)
+	send_key(KEY_D,false)
+	await snap("boost")
+	assert(world.blur.visible and world.blur.size.x>=1280)
+	run.opts.reduced=true
+	await snap("reduced")
+	assert(not world.blur.visible)
+	run.opts.reduced=false
+	world.configure(1)
+	await snap("low")
+	assert(not world.blur.visible and not world.sun.shadow_enabled)
+	world.configure(2)
+	await snap("balanced")
+	assert(world.blur.visible and world.sun.shadow_enabled)
+	world.configure(0)
+	var lamp_state=run.lamps
+	send_key(KEY_L,true)
+	send_key(KEY_H,true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(run.lamps!=lamp_state)
+	for v in [1,2,3]:
+		send_key(KEY_V,true)
+		send_key(KEY_V,false)
+		await snap("view"+str(v))
+	assert(opts.view==3)
+	run.crash()
+	run.recovery=175
+	await snap("hit")
+	pause()
+	await snap("pause")
+	resume()
+	run.distance=run.finish_m-.001
+	run.base=35.0
+	run.recovery = 0
+	keys[KEY_UP]=true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await snap("result")
+	home()
+	records()
+	await snap("records")
+	show_last=true
+	records()
+	await snap("last-drive")
+	show_last=false
+	home()
+	garage.open()
+	await snap("garage")
+	garage.steering_preview()
+	assert(garage.world.car.wheels[0][0].rotation.y>0.0)
+	garage.steering_preview()
+	garage.steering_preview()
+	garage.switch(1)
+	garage.paint("#1175ec")
+	await snap("paint")
+	garage.switch(2)
+	garage.builtin_badge()
+	assert(garage.d.logo!="")
+	garage.generate()
+	garage.update("logo",garage.choices[0])
+	await snap("badges")
+	garage.switch(3)
+	garage.art_library()
+	await snap("library")
+	garage.use_art(garage.d.logo)
+	assert(garage.marks().size()==2)
+	garage.add_mark("★")
+	assert(page=="question")
+	garage.refresh()
+	garage.undo()
+	garage.add_mark("★")
+	garage.move_mark(0)
+	await snap("vinyl")
+	garage.undo()
+	garage.undo(true)
+	for i in Car.TYPES.size():
+		garage.update("model",i)
+		for j in 3:
+			garage.update("tyre",j)
+			await RenderingServer.frame_post_draw
+		await snap("body"+str(i))
+	garage.update("model",0)
+	garage.update("tyre",1)
+	var img = Image.create(72,72,false,Image.FORMAT_RGBA8)
+	img.fill(Color.GOLD)
+	var path = ProjectSettings.globalize_path("res://../.tools/import-test.png")
+	img.save_png(path)
+	garage.is_logo = true
+	garage.import_image(path)
+	garage.adjust_crop(1)
+	garage.adjust_crop(2)
+	garage.adjust_crop(6)
+	await snap("import")
+	garage.adjust_crop(6)
+	garage.adjust_crop(0)
+	garage.accept_image()
+	assert(garage.d.logo==Marshalls.raw_to_base64(img.save_png_to_buffer()))
+	garage.commit()
+	var reload = Profile.new(profile.file)
+	assert(reload.data.cars[0].logo==garage.d.logo)
+	for j in Run.COURSES:
+		route = j
+		mode = true
+		tier = 4
+		data.slot=j
+		opts.view = 0
+		start()
+		run.start=0
+		run.world = 26000 if j==0 else 9000
+		run.elapsed=610
+		run.active=600
+		run.distance=34
+		await snap("map"+str(j))
+		for body_view in [1,2,3,0]:
+			drive_view=body_view
+			await snap("drive%d-%d"%[j,body_view])
+			if body_view==1: assert(world.cockpit.visible)
+			if body_view==2: assert(world.hood.visible)
+		if j==0:
+			keys[KEY_UP]=true
+			await get_tree().create_timer(1.2).timeout
+			run.world=2200
+			await snap("sunrise")
+			run.world=0
+			await snap("dawn")
+			print("Mac render smoke FPS: ", Engine.get_frames_per_second())
+		leave(home)
+	print("VERIFY COMPLETE")
+	await shutdown()

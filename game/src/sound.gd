@@ -1,0 +1,336 @@
+extends Node
+# Original editable procedural score and synthesizer, CC0-1.0. No samples.
+const SONGS = [
+	["Pier Parade",144,0,[0,4,2,5,4,1,3,2]],["Apple Skip",152,2,[4,3,1,2,0,5,2,3]],
+	["Glider",138,5,[0,2,6,5,3,5,2,4]],["Little Sail",148,7,[1,3,4,1,2,3,0,2]],
+	["Paint Pots",154,0,[0,0,4,3,5,3,1,3]],["Hopping Hills",146,4,[3,2,0,4,2,3,1,5]],
+	["Pocket Drum",142,7,[5,3,4,0,3,2,1,4]],["Lime Twist",150,2,[0,3,0,5,1,2,1,4]],
+	["Blue Kite",140,5,[2,4,3,6,3,4,1,0]],["Loop Lights",148,7,[1,0,5,3,2,1,4,3]],
+	["Puddle Pop",156,3,[4,1,2,5,3,2,0,4]],["Radar",146,0,[2,5,3,0,2,4,1,5]],
+	["Tiny Keys",144,4,[0,3,2,4,1,5,4,0]],["Cloud Train",136,2,[4,2,5,3,0,2,6,3]],
+	["Meadow Dash",152,0,[2,1,0,2,3,6,4,5]],["Cable Cars",142,7,[1,3,2,4,6,5,0,3]],
+	["Sunset Rally",138,5,[3,4,1,5,3,2,4,0]],["Lanterns",150,3,[5,2,3,0,4,3,1,2]],
+	["Star Ferry",146,0,[0,5,4,2,6,2,4,1]],["Bay Sprint",154,7,[2,0,3,5,4,3,0,1]]
+]
+var prefs
+var queue
+var bank = {}
+var server
+var loaded={}
+var cache=""
+var backend="Godot"
+const Voice=preload("fmod_voice.gd")
+var engine
+var rush
+var skid
+var road_noise
+var brake_noise
+var old_mute = false
+var closing=false
+var track = -1
+var beat = 0
+var remaining = 0.0
+var paused = false
+var vehicle=0
+var load_motor
+var backing
+var ambience
+var changing=false
+var fading_track=-1
+var fading_beat=0
+var fading_wait=0.0
+var blend=3.0
+var seed_audio = RandomNumberGenerator.new()
+
+# Keep only paths in script constants so shutdown can release every clip.
+const DRIVING={
+	"horn":"res://assets/driving/horn.wav",
+	"shift":"res://assets/driving/shift.wav",
+	"stripe":"res://assets/driving/stripe.wav",
+	"tire":"res://assets/driving/tire.wav"
+}
+func sample(kind):
+	if bank.has(kind): return bank[kind]
+	if DRIVING.has(kind):
+		bank[kind]=load(DRIVING[kind])
+		return bank[kind]
+	var wav = AudioStreamWAV.new()
+	wav.mix_rate = 22050
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var buf = PackedByteArray()
+	var frames={"shuffle":1984,"kick":6174,"snare":4410,"hat":1984,"clap":3969,"bass":7056,"chop":3528,"lead0":15876,"lead1":13230,"lead2":17640,"lead3":11025,"lead4":15435}.get(kind,22050)
+	buf.resize(2*frames)
+	var last = 0.0
+	for i in frames:
+		var t = i/22050.0
+		var a = t*TAU*220
+		var y = sin(a)
+		match kind:
+			"kick":
+				# A short attack sweeps down into a rounded 58 Hz kick.
+				y=sin(TAU*(58*t+2.25*(1-exp(-72*t))))*exp(-15*t)
+			"snare","hat","clap":
+				var noise=seed_audio.randf_range(-1,1)
+				var high=noise-last
+				last=lerpf(last,noise,.78)
+				if kind=="snare": y=(high*.43+sin(TAU*194*t)*.59)*exp(-22*t)
+				elif kind=="hat": y=(high*.39+sin(a*21)*.14)*exp(-48*t)
+				else: y=high*.42*exp(-21*t)*(.58+.42*cos(TAU*76*t))
+			"bass":
+				y=(.68*sin(a*.5)+.22*sin(a)+.12*sin(a*1.5))*minf(1,t*240)*exp(-7*t)
+			"chop":
+				y=(.47*sin(a)+.28*sin(a*1.997)+.14*sin(a*3)+.11*sin(a*4.01))*minf(1,t*180)*exp(-13*t)
+			"lead0","lead1","lead2","lead3","lead4":
+				# Different timbres for the five groups of four songs.
+				var phase=a+.018*sin(TAU*5*t)
+				match kind:
+					"lead0": y=.47*sin(phase)+.26*sin(phase*2.006)+.18*sin(phase*3.01)+.08*sin(phase*4)
+					"lead1": y=.76*sin(phase+.69*sin(a*2)*exp(-9*t))+.2*sin(phase*3)
+					"lead2": y=.61*sin(phase)+.27*sin(phase*1.998)+.09*sin(a*5.02)*exp(-14*t)
+					"lead3": y=.48*sin(phase)+.30*sin(phase*1.012)+.2*sin(a*3)
+					"lead4": y=.57*sin(phase+.35*sin(a))+.24*sin(phase*2.01)+.17*sin(a*4)
+				y*=minf(1,t*125)*exp(-5.5*t)
+			"motor": y = sin(a*0.25)*0.56+sin(a*0.5+0.7*sin(4*a))*0.31+sin(a*0.75)*0.12
+			"shuffle":
+				# A short filtered paper swish and two card edges flicking past.
+				var noise=seed_audio.randf_range(-1,1)
+				last=lerpf(last,noise,0.42)
+				var edge=maxf(t-0.026,0.0)
+				var flick=sin(TAU*1250*t)*exp(-t*180)+sin(TAU*865*edge)*exp(-edge*160)
+				y=(noise-last)*0.55*sin(PI*i/frames)*exp(-t*15)+flick*0.43
+			"wind","hit","tap","skid":
+				last = lerpf(last,seed_audio.randf_range(-1,1),0.22)
+				y = last
+				if kind=="skid": y += 0.26*sin(4*a+sin(0.05*a)*1.5)
+				if kind=="hit": y = (y+0.53*sin(a*0.42/(1+t*2)))*exp(-t*7)
+				if kind=="tap": y *= exp(-t*53)
+			"reverse": y=sin(a*0.75+0.17*sin(0.05*a))+0.1*sin(a*2)
+			"surf","meadow","woods","town","snow":
+				var idx=["surf","meadow","woods","town","snow"].find(kind)
+				last=lerpf(last,seed_audio.randf_range(-1.0,1.0),[0.18,0.08,0.11,0.05,0.035][idx])
+				y=last*0.86
+				if idx==1: y+=sin(a*12)*pow(maxf(0.0,sin(TAU*12*t)),4.0)*0.045
+				if idx==2: y+=sin(a*1.75+sin(t*TAU)*4.0)*pow(maxf(0.0,sin(TAU*t)),3.0)*0.1
+				if idx==3: y+=sin(a*0.5)*0.08
+				if idx==4: y+=sin(a*1.0+sin(TAU*t)*10.0)*0.035
+			_:
+				var harmonics = [0.25,0.5,0.12,0.33,0.08][int(kind)]
+				y = (y*0.66+harmonics*sin(a*2+sin(a*3)*0.24))*minf(t*70,1)*exp(-(8.0-int(kind))*t)*(1-t)
+		if frames<22050: y*=minf(1.0,(frames-i)/280.0)
+		buf.encode_s16(i*2,int(clampf(y,-1,1)*32000))
+	wav.data = buf
+	if kind in ["motor","wind","skid","reverse","surf","meadow","woods","town","snow"]:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = 22050
+	bank[kind] = wav
+	return wav
+
+func shutdown():
+	if closing: return
+	closing=true
+	set_process(false)
+	for player in get_children():
+		player.stop()
+		player.stream=null
+		player.queue_free()
+	bank.clear()
+	if server:
+		server.update()
+		for path in loaded: server.unload_file(path)
+		loaded.clear()
+
+func drain():
+	# Let the mixer retire stopped streams, even when the last frame stalled.
+	var until=Time.get_ticks_msec()+200
+	while Time.get_ticks_msec()<until:
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+func play(kind,pitch,db,music=false):
+	# Timer callbacks and shuffle animations can outlive the close request.
+	if closing: return
+	if prefs.mute and not kind in ["motor","wind","skid","reverse","surf","meadow","woods","town","snow"]: return
+	var clip=sample(kind)
+	var gain=db+linear_to_db(maxf(0.0001,(prefs.music if music else prefs.sound)/100.0))
+	if server:
+		var voice=Voice.new()
+		voice.mixer=self
+		voice.stream=clip
+		voice.muted=prefs.mute
+		voice.pitch_scale=pitch
+		voice.volume_db=gain
+		voice.cursor="-"+str(get_child_count())
+		add_child(voice)
+		if voice.play(): return voice
+		voice.free()
+		backend="FMOD + Godot"
+	var n = AudioStreamPlayer.new()
+	add_child(n)
+	n.stream = clip
+	n.pitch_scale = pitch
+	n.volume_db = gain
+	n.finished.connect(n.queue_free)
+	n.play()
+	return n
+
+func setup(options,bag):
+	prefs = options
+	cache=preload("install_paths.gd").data_dir().path_join("Sound")
+	if Engine.has_singleton("FmodServer") and DisplayServer.get_name()!="headless" and DirAccess.make_dir_recursive_absolute(cache)==OK:
+		server=Engine.get_singleton("FmodServer")
+		get_parent().add_child(ClassDB.instantiate("FmodListener3D"))
+		backend="FMOD"
+		print("FMOD audio ready")
+	old_mute=not prefs.mute
+	queue = bag
+	seed_audio.seed = 121
+	for kind in ["0","1","2","3","4","lead0","lead1","lead2","lead3","lead4","bass","chop","kick","snare","hat","clap","horn","shift","stripe","tire","hit","tap","surf","meadow","woods","town","snow","shuffle"]: sample(kind)
+	backing=play("reverse",1,-80)
+	load_motor=play("motor",1.1,-80)
+	ambience=play("surf",1,-80)
+	engine = play("motor",1,-80)
+	rush = play("wind",1,-80)
+	skid = play("skid",1,-80)
+	road_noise = play("wind",0.53,-80)
+	brake_noise = play("wind",1.7,-80)
+	skip()
+
+func skip():
+	if track>=0:
+		fading_track=track
+		fading_beat=beat
+		fading_wait=remaining
+		blend=0.0
+	if queue.is_empty():
+		for i in SONGS.size(): queue.append(i)
+		queue.shuffle()
+		if queue.back()==track: queue.reverse()
+	track = int(queue.pop_back())
+	beat = 0
+	remaining = 0
+
+func _process(dt):
+	if server: server.update()
+	if old_mute!=prefs.mute:
+		for voice in get_children():
+			if voice is Voice:
+				voice.muted=prefs.mute
+				voice.apply_gain()
+		AudioServer.set_bus_mute(0,prefs.mute)
+		old_mute=prefs.mute
+	if paused or prefs.mute or not prefs.music: return
+	blend=minf(3.0,blend+dt)
+	if blend<3.0 and fading_track>=0:
+		fading_wait-=dt
+		if fading_wait<=0:
+			fading_wait+=30.0/SONGS[fading_track][1]
+			note(fading_track,fading_beat,cos(blend*PI/6.0))
+			fading_beat+=1
+	remaining-=dt
+	if remaining>0: return
+	remaining+=30.0/SONGS[track][1]
+	note(track,beat,sin(blend*PI/6.0))
+	beat+=1
+	if beat>=256: skip()
+
+func _exit_tree():
+	if server:
+		for path in loaded: server.unload_file(path)
+		loaded.clear()
+		server=null
+
+func note(track_id,beat_id,gain):
+	var song=SONGS[track_id]
+	var bar = int(beat_id/8.0)
+	var step = beat_id%8
+	var chord = [[0,3,5,4],[0,5,1,4],[3,0,4,5],[0,2,3,1]][track_id%4][bar%4]
+	var degree = (song[3][step]+chord+(2 if bar%8==7 else 0))%10
+	var semis = [0,2,4,5,7,9,11,12,14,16]
+	var kind = "lead"+str(int(track_id/4.0))
+	if gain<0.01: return
+	var db=linear_to_db(gain)
+	# Keep the original song motifs and shuffled playlist. Each group
+	# gets its own rhythm, with a lift and a fill every eight bars.
+	var groove=track_id%4
+	var fill=bar%8==7
+	var lift=bar%16>=8
+	var root_pitch=pow(2,(song[2]+semis[chord])/12.0)
+	var lead=pow(2,(song[2]+semis[degree])/12.0)
+	var kicks=[[0,2,4,6],[0,3,4,7],[0,1,4,5],[0,3,4,6]]
+	if step in kicks[groove]: play("kick",1.0,-8+db,true)
+	if step in [2,6]:
+		play("snare",1.0+groove*.045,-12+db,true)
+		if lift: play("clap",1.1,-14+db,true)
+	if step%2 or lift: play("hat",.91 if step%2 else 1.17,(-16 if step%2 else -22)+db,true)
+	if fill and step>=5:
+		play("snare",.85+(step-5)*.21,-12+db,true)
+		return
+	if step in [0,3,4,7]:
+		play("bass",root_pitch*(1.5 if step==7 else 1.0),-10+db,true)
+	if step%2==0 or (step+bar+track_id)%3==0:
+		play(kind,lead,-10+db,true)
+		if lift and step in [0,4]: play("chop",lead*2,-17+db,true)
+	elif step%2 and (lift or groove==1):
+		play("chop",root_pitch*1.5,-16+db,true)
+		play("chop",root_pitch*2,-19+db,true)
+
+func horn(id):
+	var pitch=[1.,1.12,.81,1.46,.68][id]
+	play("horn",pitch,-11)
+	if id in [0,2,4]: play("horn",pitch*1.189,-16)
+	if id==1:
+		await get_tree().create_timer(0.18).timeout
+		play("horn",1.14,-12)
+
+func fx(event,gear=0):
+	match event:
+		"repair": play("2",2.25,-14)
+		"stop": play("stripe",.75,-17)
+		"hard_stop": play("tire",seed_audio.randf_range(.91,1.06),-15)
+		"lane": play("stripe",seed_audio.randf_range(1.19,1.37),-25)
+		"engage": play("shift",.74,-17)
+		"upshift": play("shift",.94+.043*gear,-15)
+		"downshift": play("shift",.84+.034*gear,-21)
+		"shuffle": play("shuffle",seed_audio.randf_range(0.94,1.09),-12)
+		"stamp": play("1",2.75,-12)
+		"level": play("3",3.0,-11)
+		"hit": play("hit",0.95,-6)
+		"go","finish": play("0",3.0,-8)
+		"tick": play("2",1.5,-10)
+		"pass","full": play("3",4.0,-14)
+		_: play("tap",1.65,-8)
+
+func drive(r):
+	if closing: return
+	var db = -80.0 if prefs.mute or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
+	load_motor.volume_db=db-28 if r and r.throttle and r.speed>0 and not r.braking else -80
+	backing.volume_db=db-35 if r and r.speed<0 else -80
+	ambience.volume_db=-80
+	engine.volume_db = db-22
+	road_noise.volume_db = db-36
+	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
+	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
+	if not r:
+		skid.volume_db=-80
+		return
+	var region=r.tour.BIOMES[r.tour.region] if r.tour else (1 if r.route==6 else r.route)
+	var bed=bank[["surf","meadow","woods","town","snow"][region]]
+	if ambience.stream!=bed:
+		ambience.stream=bed
+		ambience.play()
+	var time=r.world/60.0
+	var dusk=1-smoothstep(0,90,time)+smoothstep(300,390,time)
+	ambience.volume_db=db-29.0+(dusk*6 if region in [1,2] else -dusk*4)
+	ambience.pitch_scale=0.94+0.08*sin(time*TAU/10)
+	var revs=clampf((r.rpm-850.)/6100.,0.,1.)
+	var clutch=sin(PI*r.shift_ticks/10.)
+	load_motor.pitch_scale=1.06+revs*2.73
+	load_motor.volume_db-=clutch*8.
+	engine.volume_db-=clutch*4.
+	brake_noise.pitch_scale=.62+absf(r.speed)*.009
+	skid.volume_db=move_toward(skid.volume_db,-80.0,get_process_delta_time()*210) if db> -70 else -80
+	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85][region]+absf(r.speed)*0.005
+	engine.pitch_scale = 1.65 if r.speed<0 else [0.92,0.78,0.71,0.89,0.65,1.35,1.86,.95,.84][vehicle]+revs*2.08
+	if r.speed>0.6*r.CAPS[r.level] and (r.braking or abs(r.steer)>0.8):
+		skid.volume_db = db-(31 if r.braking else 24)
+		skid.pitch_scale = 0.86 if r.braking else 1.23

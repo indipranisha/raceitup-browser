@@ -1,0 +1,104 @@
+name: Desktop installation
+on:
+  workflow_dispatch:
+    inputs:
+      previous_version:
+        description: 'Optional installed version (e.g. 0.6.3) to upgrade to the selected ref’s published build. Leave blank for source checks.'
+        type: string
+        required: false
+  push:
+    branches: [main]
+    paths: ['game/**', 'scripts/**', 'tests/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['game/**', 'scripts/**', 'tests/**', '.github/workflows/desktop.yml']
+permissions:
+  contents: read
+jobs:
+  released-upgrade:
+    if: github.event_name == 'workflow_dispatch' && inputs.previous_version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Upgrade installed packages and check saves and sound
+        shell: bash
+        env:
+          PREVIOUS: ${{ inputs.previous_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CANDIDATE=$(awk -F'"' '/^config\/version=/{print $2}' game/project.godot)
+          export CANDIDATE
+          for version in "$PREVIOUS" "$CANDIDATE"; do
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          done
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python3 tests/release_check.py
+          else
+            python tests/release_check.py
+          fi
+  desktop:
+    if: github.event_name != 'workflow_dispatch' || inputs.previous_version == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Windows build and installer checks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS install failed' }
+          }
+          ./scripts/setup.ps1 build
+          ./tests/windows_installer.ps1
+      - name: Install and reopen the native export
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          ./scripts/setup.sh install
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            dir="$HOME/Applications/RaceItUp"
+            binary="$dir/RaceItUp.app/Contents/MacOS/RaceItUp"
+            codesign --verify --deep --strict "$dir/RaceItUp.app"
+          else
+            dir="$HOME/.local/opt/RaceItUp"
+            binary="$dir/RaceItUp.x86_64"
+            test -x "$HOME/.local/bin/raceitup"
+            test -s "$HOME/.local/share/applications/raceitup.desktop"
+          fi
+          export RACEITUP_TEST_DATA="$dir/Data"
+          "$binary" --headless --script "$PWD/tests/install_probe.gd" -- --first
+          ./scripts/setup.sh install
+          "$binary" --headless --script "$PWD/tests/install_probe.gd"
+      - name: Simulation, recovery, traffic and audio shutdown
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) engine=.tools/Godot_v4.4.1-stable_win64_console.exe ;;
+            macOS) engine=.tools/Godot.app/Contents/MacOS/Godot ;;
+            Linux) engine=.tools/Godot_v4.4.1-stable_linux.x86_64 ;;
+          esac
+          for suite in simulation endurance update_checks world_checks; do
+            "$engine" --headless --path game --script "../tests/$suite.gd"
+          done
+          # Godot can report a leak after the script exits successfully.
+          log=.tools/audio-shutdown.log
+          "$engine" --headless --verbose --path game --script ../tests/audio_shutdown.gd > "$log" 2>&1 || { cat "$log"; exit 1; }
+          if ! grep -Fq 'Audio shutdown passed' "$log" || grep -Eq 'ObjectDB instances leaked|Leaked instance: AudioStream|SCRIPT ERROR' "$log"; then
+            cat "$log"
+            exit 1
+          fi
+          echo 'Audio shutdown passed'

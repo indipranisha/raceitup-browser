@@ -1,0 +1,110 @@
+name: Refresh release website
+
+on:
+  release:
+    types: [published, released, edited, unpublished, deleted]
+  workflow_dispatch:
+  # Also catch promotions of older tags that predate this workflow.
+  workflow_run:
+    workflows: ["Desktop installation"]
+    types: [completed]
+  # Reconcile delayed uploads, changes to "latest", or missed release events.
+  schedule:
+    - cron: '23 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/website/**', '.github/workflows/website.yml']
+
+concurrency:
+  group: raceitup-release-website
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Load the generator from the default branch
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          sparse-checkout: .github/website
+          persist-credentials: false
+
+      - name: Resolve the current public release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > latest.json
+          tag=$(jq -er 'select(.draft == false and .prerelease == false) | .tag_name' latest.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ steps.latest.outputs.tag }}
+          path: tagged
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /game/assets/camera*.jpg
+            /game/assets/route*.jpg
+            /game/src/run.gd
+            /docs/*.png
+            /docs/*.jpg
+            /docs/*.jpeg
+            /docs/*.webp
+
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Test and render the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/website/test_build.py
+          python3 .github/website/build.py latest.json tagged site
+
+      - name: Publish the complete snapshot and check the Pages build
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          git add -A -- index.html style.css assets
+          git add -u
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Refresh RaceItUp website for $TAG"
+            git push origin HEAD:gh-pages
+            sleep 8  # Give the branch build time to appear in the Pages API.
+          fi
+          # Request a build only if Pages did not start one for this commit.
+          sha=$(git rev-parse HEAD)
+          built() {
+            gh api "$api/pages/builds/latest" --jq '.commit + ":" + .status'
+          }
+          case "$(built)" in
+            "$sha:built") exit 0 ;;
+            "$sha:building"|"$sha:queued") ;;
+            *) gh api --method POST "$api/pages/builds" --silent ;;
+          esac
+          for attempt in {1..36}; do
+            sleep 5
+            result=$(built)
+            if [[ "$result" == "$sha:built" ]]; then exit 0; fi
+            if [[ "$result" == "$sha:errored" ]]; then break; fi
+          done
+          echo "::error::Pages did not publish $sha"
+          exit 1

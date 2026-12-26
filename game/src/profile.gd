@@ -1,0 +1,276 @@
+extends RefCounted
+const Car = preload("car.gd")
+const Run = preload("run.gd")
+const DEFAULTS = {"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
+var data = {"speed_revision":3,"version":1,"options":DEFAULTS.duplicate(),"cars":[],"slot":0,"clock":0,"stamps":[],"records":{},"queue":[]}
+const Paths=preload("install_paths.gd")
+var file:String
+var read_only=false
+var warning = ""
+var recent_key=""
+func _init(location="",legacy="user://profile.json"):
+	file = location if location else Paths.data_dir().path_join("profile.json")
+	data.player=""
+	data.others={}
+	data.unlocked=0
+	for i in Car.TYPES.size(): data.cars.append(Car.design(i))
+	if not location:
+		if DirAccess.make_dir_recursive_absolute(file.get_base_dir())!=OK:
+			warning="Move RaceItUp to a writable folder to save"
+			read_only=true
+		elif not FileAccess.file_exists(file) and not FileAccess.file_exists(file+".bak") and not FileAccess.file_exists(file+".tmp"):
+			migrate(legacy)
+	# A completed primary wins until it has been rotated. If the app closed
+	# between renames, recover the verified pending write before the older backup.
+	for suffix in ["",".tmp",".bak"]:
+		if not FileAccess.file_exists(file+suffix): continue
+		var parsed = JSON.new()
+		if parsed.parse(FileAccess.get_file_as_string(file+suffix))==OK and valid(parsed.data):
+			data = parsed.data
+			# Unrestricted was stored as 90 in the earliest profiles, then 158.
+			var limit=data.options.get("limit")
+			if limit==158 or (not data.has("speed_revision") and limit==90):
+				data.options.limit=Run.FULL_SPEED
+			data.speed_revision=3
+			data.options.erase("duration") # Legacy timed records retain their own keys.
+			data.options.merge(DEFAULTS)
+			if data.has("posters"): data.posters=data.posters.map(func(id): return int(id))
+			data.slot = int(data.slot)
+			data.stamps = data.stamps.map(func(value): return int(value))
+			data.queue = data.queue.map(func(value): return int(value))
+			data.options.view = int(data.options.view)
+			data.clock = int(data.clock)
+			if not data.has("player"):
+				# Preserve any tier unlocked before the sixth map was added.
+				data.player=""
+				data.others={}
+				data.unlocked=0
+				for tier in 4:
+					if count(tier)<5: break
+					data.unlocked=tier+1
+			for i in range(data.cars.size(),Car.TYPES.size()): data.cars.append(Car.design(i))
+			if suffix:
+				warning = "Restored backup" if suffix==".bak" else "Recovered interrupted save"
+				if FileAccess.file_exists(file):
+					var damaged=file+".damaged"
+					var n=0
+					while FileAccess.file_exists(damaged):
+						n+=1
+						damaged=file+".damaged."+str(n)
+					if DirAccess.rename_absolute(file,damaged)!=OK:
+						read_only=true
+				if not read_only and suffix==".tmp":
+					# Never reopen our only valid copy for WRITE.
+					read_only=DirAccess.rename_absolute(file+suffix,file)!=OK
+				if read_only: warning="Recovered save is read-only"
+			return
+		warning = "Save could not be opened"
+
+	# Never overwrite damaged saves with a new empty profile.
+	if warning=="Save could not be opened": read_only=true
+
+func migrate(legacy):
+	for suffix in ["",".bak"]:
+		var source=legacy+suffix
+		if not FileAccess.file_exists(source): continue
+		var original=FileAccess.get_file_as_string(source)
+		var parsed=JSON.new()
+		if parsed.parse(original)!=OK or not valid(parsed.data):
+			warning="Old save could not be opened"
+			read_only=true
+			continue
+		var tmp=file+".migrating"
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(source),tmp)==OK and FileAccess.get_file_as_string(tmp)==original and DirAccess.rename_absolute(tmp,file)==OK:
+			warning=""
+			read_only=false
+			return
+		warning="Cannot copy old save"
+		read_only=true
+		return
+
+func number(n):
+	return (n is float or n is int) and is_finite(n)
+
+func index_ok(n,last):
+	return number(n) and n==floor(n) and n>=0 and n<=last
+
+func png_ok(text):
+	if not text is String or text.length()>1100000: return false
+	var bytes=Marshalls.base64_to_raw(text)
+	if bytes.size()<24 or bytes.slice(0,8).hex_encode()!="89504e470d0a1a0a": return false
+	for k in [16,20]:
+		var span=bytes.slice(k,k+4).hex_encode().hex_to_int()
+		if span<1 or span>384: return false
+	return Image.new().load_png_from_buffer(bytes)==OK
+
+func valid_car(d):
+	if not d is Dictionary: return false
+	if not d.has("stripes"): d.stripes=false
+	if not d.has_all(Car.design().keys()) or not d.parts is Dictionary or not d.vinyl is Dictionary: return false
+	var bounds={"model":Car.TYPES.size()-1,"tyre":2,"tint":3,"horn":4,"finish":2}
+	for k in bounds:
+		if not index_ok(d[k],bounds[k]): return false
+	for k in ["brand","name","body","glass","logo"]:
+		if not d[k] is String: return false
+	if not d.stripes is bool or d.brand.length()>20 or d.name.length()>12: return false
+	if d.logo not in ["","initials"] and not png_ok(d.logo): return false
+	for c in d.parts.values()+[d.body,d.glass]:
+		if not c is String or not Color.html_is_valid(c): return false
+	for panel in d.vinyl:
+		var marks=d.vinyl[panel]
+		if not panel in Car.PARTS or not marks is Array or marks.size()>2: return false
+		for mark in marks:
+			if not mark is Dictionary or not mark.has_all(["x","y","angle","scale","flip","symbol","color"]): return false
+			if not mark.flip is bool or not mark.symbol is String or not mark.color is String or not Color.html_is_valid(mark.color): return false
+			for k in ["x","y","scale","angle"]:
+				if not number(mark[k]): return false
+			if mark.scale<=0 or mark.scale>1 or absf(mark.x)>1 or absf(mark.y)>1 or absf(mark.angle)>360: return false
+			if mark.has("image") and not png_ok(mark.image): return false
+	return true
+
+func valid(v):
+	if not (v is Dictionary and v.get("version")==1 and v.get("options") is Dictionary and v.get("cars") is Array and v.cars.size() in [5,Car.TYPES.size()] and v.get("records") is Dictionary and v.get("stamps") is Array and v.get("queue") is Array): return false
+	if not index_ok(v.get("slot"),v.cars.size()-1) or not index_ok(v.get("clock"),35999): return false
+	if v.has("posters"):
+		if not v.posters is Array or v.posters.size()>6: return false
+		for id in v.posters:
+			if not index_ok(id,5) or v.posters.count(id)!=1: return false
+	for d in v.cars:
+		if not valid_car(d): return false
+	var allowed={"length_m":Run.LENGTHS,"limit":Run.LIMITS+[158]}
+	for key in DEFAULTS:
+		var val=v.options.get(key,DEFAULTS[key])
+		if DEFAULTS[key] is bool:
+			if not val is bool: return false
+		elif allowed.has(key):
+			if not number(val) or not int(val) in allowed[key] or int(val)!=val: return false
+		elif not index_ok(val,3 if key in ["view","graphics"] else 100): return false
+	if v.has("player"):
+		if not v.player is String or v.player.length()>18 or not v.get("others") is Dictionary: return false
+		if not valid_scores(v): return false
+		var names=[v.player.to_lower()]
+		for name in v.others:
+			if not name is String or name.is_empty() or name.length()>18 or name.to_lower() in names: return false
+			names.append(name.to_lower())
+			if not valid_scores(v.others[name]): return false
+	else:
+		if not valid_scores(v): return false
+	for song in v.queue:
+		if not index_ok(song,19) or v.queue.count(song)!=1: return false
+	return true
+
+func valid_scores(v):
+	if not v is Dictionary or not v.get("records") is Dictionary or not v.get("stamps") is Array or not index_ok(v.get("unlocked",0),4): return false
+	for stamp in v.stamps:
+		if not index_ok(stamp,29) or v.stamps.count(stamp)!=1: return false
+	for record_set in v.records.values():
+		if not record_set is Dictionary: return false
+		for k in record_set:
+			if k=="last":
+				if not record_set[k] is Dictionary: return false
+				for total in record_set[k].values():
+					if not number(total) or total<0: return false
+				continue
+			var metric=record_set[k]
+			if not metric is Dictionary or not metric.get("car") is String or not metric.get("date") is String: return false
+			for value in ["value","hits","metres"]:
+				if not number(metric.get(value)): return false
+	return true
+
+func save():
+	if read_only: return false
+	warning=""
+	var tmp = FileAccess.open(file+".tmp",FileAccess.WRITE)
+	if not tmp:
+		warning = "Cannot save"
+		return false
+	var payload=JSON.stringify(data)
+	tmp.store_string(payload)
+	tmp.flush()
+	var ok = tmp.get_error()==OK
+	tmp.close()
+	# A short write may surface only when the file is flushed or closed.
+	# Verify bytes before rotating either generation.
+	if ok and FileAccess.get_file_as_bytes(file+".tmp")==payload.to_utf8_buffer():
+		if FileAccess.file_exists(file) and DirAccess.rename_absolute(file,file+".bak")!=OK:
+			warning = "Backup failed"
+			return false
+		if DirAccess.rename_absolute(file+".tmp",file)==OK: return true
+		# Leave the backup intact. A partial copy could replace it on retry.
+	warning = "Cannot save"
+	return false
+
+func players():
+	var names=data.others.keys()
+	if data.player: names.append(data.player)
+	names.sort_custom(func(a,b): return a.naturalnocasecmp_to(b)<0)
+	return names
+
+func scores(name):
+	return data.records if name==data.player else data.others[name].records
+
+func switch_player(raw):
+	var name=raw.strip_edges()
+	if name.is_empty() or name.length()>18 or "\n" in name or "\t" in name or "\r" in name: return false
+	for existing in players():
+		if name.nocasecmp_to(existing)==0: name=existing
+	if data.player==name: return save()
+	var old=data.player
+	var prior={"records":data.records,"stamps":data.stamps,"unlocked":data.unlocked}
+	var next=data.others.get(name)
+	# The first named player inherits the old single-driver save.
+	if old:
+		data.others[old]=prior
+		data.others.erase(name)
+		data.records=next.records if next else {}
+		data.stamps=next.stamps if next else []
+		data.unlocked=int(next.unlocked) if next else 0
+	data.player=name
+	if save():
+		recent_key=""
+		return true
+	data.player=old
+	data.others.erase(old)
+	if next: data.others[name]=next
+	data.records=prior.records
+	data.stamps=prior.stamps
+	data.unlocked=prior.unlocked
+	return false
+
+func open_level():
+	for tier in range(int(data.unlocked),5):
+		if count(tier)<Run.COURSES.size(): return tier
+	return 4
+
+func count(level):
+	var n = 0
+	for j in Run.COURSES:
+		if data.stamps.has(Run.stamp(level,j)): n += 1
+	return n
+
+func record(r):
+	if not r.random_drive: data.clock = r.world
+	var improved = []
+	if r.active>0 and (r.roam or r.finished):
+		var id = Run.stamp(r.level,r.route)
+		if not r.roam and not data.stamps.has(id): data.stamps.append(id)
+		var key = "%s · L%d · %s · %s%s%s%s"%[Run.MAPS[r.route],r.level+1,"Free" if r.roam else "%.2f km"%(r.finish_m/1000.0),"Cruise" if r.opts.cruise else "Manual",(" + assist" if r.opts.assist else "")+(" + slow" if r.level>=2 and r.opts.slow else ""),"" if r.opts.weave else " steady","" if r.opts.limit==Run.FULL_SPEED else " %d"%r.opts.limit]
+		recent_key=key
+		var record_set = data.records.get(key,{})
+		var result = r.result()
+		for metric in result:
+			var value = result[metric]
+			if metric in ["split","time"] and not value: continue
+			var prev = record_set.get(metric)
+			var win = not prev
+			if prev:
+				win = value<prev.value if metric in ["time","split","hits"] else value>prev.value
+				if metric=="time" and value==prev.value:
+					win = r.stats.hits<prev.hits
+			if win:
+				improved.append(metric)
+				record_set[metric] = {"value":value,"metres":result.metres,"hits":r.stats.hits,"date":Time.get_date_string_from_system(),"car":Car.TYPES[r.model]}
+		record_set.last = result
+		data.records[key] = record_set
+	save()
+	return improved
