@@ -84,7 +84,7 @@ func test_contacts():
 	for camera in 4:
 		for player in 5:
 			for other in 5:
-				for approach in [0,1,2]:
+				for approach in [0,1,2,3]:
 					var r=Run.new(Profile.DEFAULTS,4,player,true,7000,78,player)
 					r.opts.view=camera
 					r.start=0
@@ -93,8 +93,9 @@ func test_contacts():
 					t.model=other
 					t.x=r.x
 					t.d=-8.0 if approach==2 else 12.0
-					t.v=[-17.0,9.0,0.0][approach]
-					r.base=-8 if approach==2 else 75
+					t.v=[-17.0,9.0,0.0,-17.0][approach]
+					r.base=[75,75,-8,210][approach]
+					if approach==3: r.boost_ramp=1.0
 					for i in 140:
 						r.step(approach!=2,approach==2,0,false,true)
 						if r.recovery: break
@@ -203,36 +204,42 @@ func test_laps():
 
 func test_ramp():
 	for level in 5:
-		var car=Run.new(Profile.DEFAULTS,level,6,true,0,30)
-		car.start=0
-		car.traffic.clear()
-		ticks(car,260)
-		var cap=[49,63,77,91,105][level]*1.25
-		check(is_equal_approx(car.speed,cap),"Candy Circuit tier %d"%level)
-		ticks(car,90,true,false,0,false,true)
-		check(is_equal_approx(car.speed,cap*1.5),"tier %d boost"%level)
-		check(car.speed<=Run.FULL_SPEED and car.rpm<8000,"instruments in range")
+		for route in Run.COURSES:
+			var car=Run.new(Profile.DEFAULTS,level,route,false,0,30)
+			car.start=0
+			car.traffic.clear()
+			ticks(car,420)
+			var cap=[90,120,150,180,210][level]
+			check(is_equal_approx(car.speed,cap),"route %d tier %d"%[route,level])
+			ticks(car,90,true,false,0,false,true)
+			check(is_equal_approx(car.speed,[150,180,210,240,270][level]),"route %d tier %d boost"%[route,level])
+			check(car.speed<=Run.FULL_SPEED and car.rpm<8000,"instruments in range")
+	var road=test_run()
+	var lead={"d":145.0,"v":20.0}
+	check(road.open_lane(lead),"clear at low speed")
+	road.base=210
+	check(not road.open_lane(lead),"reserve space for a 270 km/h approach")
 	var limited=test_run()
 	limited.opts.limit=120
 	ticks(limited,260,true,false,0,false,true)
 	check(limited.speed==120,"user limit enforced even with boost")
 	var r=test_run()
-	ticks(r,260)
+	ticks(r,420)
 	for tick in 90:
 		var old=r.speed
 		ticks(r,1,true,false,0,false,true)
 		check(r.speed>=old and r.speed-old<1.1,"nitrox smooth rise")
-		if tick==44: check(is_equal_approx(r.speed,164.0625),"halfway to peak")
-	check(is_equal_approx(r.speed,196.875),"full boost at 1.5 seconds")
+		if tick==44: check(is_equal_approx(r.speed,240.0),"halfway to peak")
+	check(is_equal_approx(r.speed,270.0),"full boost at 1.5 seconds")
 	for tick in 72:
 		var old=r.speed
 		ticks(r,1)
 		check(not r.boost and r.speed<=old and old-r.speed<1.37,"nitrox smooth coast")
-	check(is_equal_approx(r.speed,131.25),"base restored")
+	check(is_equal_approx(r.speed,210.0),"base restored")
 	r.fuel=1800
 	ticks(r,90,true,false,0,false,true)
 	ticks(r,1,true,false,0,false,true)
-	check(not r.boost and r.speed>196 and r.locked,"smooth empty tank")
+	check(not r.boost and r.speed>269 and r.locked,"smooth empty tank")
 	r.crash()
 	check(r.boost_power==0,"no stored boost after impact")
 	ticks(r,240)
@@ -320,6 +327,15 @@ func test_players():
 	check(profile.data.stamps==[25] and profile.data.records.values()[0].time.car=="Formula 1","new driver owns race")
 	check(profile.switch_player("alex") and profile.data.player=="Alex" and profile.open_level()==2,"case insensitive lookup")
 	check(profile.scores("Sam").size()==1 and not profile.scores("Sam").has("legacy"),"offline ranks isolated")
+	# Recreate a multi-player 0.8.3 save with different progress for each driver.
+	profile.data.erase("course_count")
+	profile.data.stamps=range(15)+[27]
+	profile.data.others.Sam.stamps=range(5)+[25]
+	profile.save()
+	profile=Profile.new(path)
+	check(profile.open_level()==3 and profile.count(2)==6,"preserve previously unlocked tier across an older migration")
+	check(profile.switch_player("Sam") and profile.open_level()==1 and profile.count(0)==6,"other drivers keep six-course unlocks")
+	check(profile.switch_player("Alex") and Profile.new(path).open_level()==3,"retain unlocks across reload")
 	profile.read_only=true
 	check(not profile.switch_player("Sam") and profile.data.player=="Alex" and profile.data.records.has("legacy"),"rollback failed switch")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(path+suffix)
@@ -333,7 +349,7 @@ func test_transmission():
 		if r.gear not in gears: gears.append(r.gear)
 		check(r.rpm>=850 and r.rpm<8000,"rpm range")
 	check(gears==[1,2,3,4,5,6] and r.events.count("engage")==1 and r.events.count("upshift")==5,"all six gears")
-	ticks(r,105,true,false,0,true)
+	ticks(r,120,true,false,0,true)
 	check(r.events.count("hard_stop")==1 and r.events.count("downshift")==5 and r.gear_label()=="N","one hard brake through downshifts")
 	ticks(r,20,false,true)
 	check(r.gear_label()=="R","reverse indicator")
@@ -364,27 +380,27 @@ func _initialize():
 	ticks(r,150)
 	check(absf(r.speed-80)<0.001,"acceleration")
 	# Test at a fixed baseline of 50 with no accumulated boost multiplier.
-	r.base = 50-32/60.0
+	r.base = 50.0
 	ticks(r,1,true,false,0,false,true)
-	check(r.speed>50 and r.speed<50.05,"no instant boost jump")
+	check(r.speed>r.base and r.speed-r.base<.05,"no instant boost jump")
 	ticks(r,119,true,false,0,false,true)
 	check(r.fuel==3600,"60% after two seconds")
 	ticks(r,180,true,false,0,false,true)
-	check(r.fuel==0 and r.speed==196.875,"boost cap and depletion")
+	check(r.fuel==0 and is_equal_approx(r.speed,270.0),"boost cap and depletion")
 	ticks(r,600,true,false,0,false,true)
-	check(not r.boost and r.fuel==3000 and r.speed==131.25,"lockout + 50% recharge")
+	check(not r.boost and r.fuel==3000 and r.speed==210.0,"lockout + 50% recharge")
 	ticks(r,600)
 	check(r.fuel==6000,"20 second refill")
 	ticks(r,60,true,false,1,true,true)
 	check(not r.boost and r.x> -5.25,"brake overrides boost, steer")
-	ticks(r,150,false,true)
+	ticks(r,200,false,true)
 	check(r.speed==-8,"one hold to reverse")
 	ticks(r,60,false)
 	check(r.speed==0,"reverse release")
 	r = test_run()
 	check(r.finish_m==2000,"default 2 km")
 	for i in 2:
-		ticks(r,1200)
+		ticks(r,780)
 		var clock = r.world
 		var pos = r.distance
 		r.x = 5
@@ -428,16 +444,27 @@ func _initialize():
 			check(r.finished and r.distance==2000 and r.result().metres==2000,"2 km map")
 			p.record(r)
 			p.record(r)
-			check(p.open_level()==mini(4,level+int(route==6)),"unlock distinct clears")
-	check(p.data.records.size()==30 and p.data.stamps.size()==30,"30 records and stamps")
+			check(p.open_level()==mini(4,level+int(route==Run.COURSES.back())),"unlock distinct clears")
+	check(p.data.records.size()==35 and p.data.stamps.size()==35,"35 records and stamps")
 	p=Profile.new(file)
-	check(p.open_level()==4 and p.count(4)==6,"reloaded stamps")
-	check(p.data.records.size()==30,"reloaded records")
+	check(p.open_level()==4 and p.count(4)==7,"reloaded stamps")
+	check(p.data.records.size()==35,"reloaded records")
+	check(p.data.stamps.has(34) and not p.data.stamps.has(35),"last Car World stamp")
+	var invalid=p.data.duplicate(true)
+	invalid.stamps.append(35)
+	check(not p.valid(invalid),"reject out-of-range route stamp")
+	var free=Run.new(p.data.options,4,7,true,0,7)
+	free.traffic.clear()
+	ticks(free,600)
+	var free_profile=Profile.new("user://car-world-%d.json"%Time.get_ticks_usec())
+	free_profile.record(free)
+	check(free_profile.data.stamps.is_empty() and free_profile.data.records.size()==1 and "Car World" in free_profile.recent_key,"park free roam is separate")
+	DirAccess.remove_absolute(free_profile.file)
 	var f = FileAccess.open(file,FileAccess.WRITE)
 	f.store_string("{broken")
 	f.close()
 	p=Profile.new(file)
-	check(p.data.records.size()==30 and p.warning=="Restored backup","recovered save")
+	check(p.data.records.size()==35 and p.warning=="Restored backup","recovered save")
 	for suffix in ["",".tmp",".bak",".damaged"]:
 		if FileAccess.file_exists(file+suffix): DirAccess.remove_absolute(file+suffix)
 	r = Run.new(Profile.DEFAULTS,4,4,true,0,8)

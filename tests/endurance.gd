@@ -88,5 +88,5 @@ func _initialize():
 		for route in Run.COURSES:
 			for seed_id in [0,1,43,5729]: verify_traffic(tier,route,seed_id)
 	check(changes>0 and recycles>0,"traffic exercised")
-	print("120 seeded drives, ",changes," indicators, ",recycles," distant resets, ",failures," failures")
+	print(Run.LEVELS.size()*Run.COURSES.size()*4," seeded drives, ",changes," indicators, ",recycles," distant resets, ",failures," failures")
 	quit(int(failures>0))

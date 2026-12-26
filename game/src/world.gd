@@ -20,8 +20,7 @@ var motion = 0.0
 var bank = 0.0
 var pitch = 0.0
 var turn = 0.0
-var beacons = []
-var wheels = []
+var routes
 
 func configure(preset):
 	quality.configure(preset,RenderingServer.get_video_adapter_name())
@@ -131,15 +130,19 @@ func reset():
 	rng.seed = 9182+map
 	blur.visible=false
 	tour_view=null
-	scenery.prepare((1 if map in [5,6] else map) if race else 5,sky)
+	scenery.prepare((1 if map in [5,6,7] else map) if race else 5,sky)
 	scenery.road.set_shader_parameter("candy",map==6)
+	if race and map==7:
+		sky.set_shader_parameter("panorama",preload("res://assets/nature/ingwe_beach_sunny.hdr"))
+		sky.set_shader_parameter("exposure",3.4)
+		sky.set_shader_parameter("rotation",.83)
 	if race and map==6:
 		sky.set_shader_parameter("panorama",preload("res://assets/nature/alps_field.hdr"))
 		sky.set_shader_parameter("exposure",1.36)
 		sky.set_shader_parameter("rotation",.3)
 	sky_tick=-1
-	beacons.clear()
-	wheels.clear()
+	scenery.road.set_shader_parameter("route",map)
+	routes=preload("routes.gd").new(map,scenery,lamp,sky) if race and map not in [5,6] else null
 	trim_lights.clear()
 	studio_lights.clear()
 	pitch=0.0
@@ -162,6 +165,9 @@ func lighting(time):
 	env.fog_light_color=Color("#536982").lerp(Color("#c2d6e8"),light).lerp(Color("#ffb182"),warm*0.6)
 	env.fog_density=((0.00145 if tour_view else 0.0024)+0.0012*warm) if race else 0.0002
 	if race and map==6: env.fog_density*=.74
+	if routes:
+		routes.light(light)
+		env.fog_density*=[.74,.89,.97,.81,1.22,1.,1.,.69][map]
 	env.ambient_light_energy=0.30+light*0.15 if race else 0.21+light*0.11
 	env.ambient_light_color=Color("#91a8d9").lerp(Color("#f1f6ff"),light)
 	sun.light_energy=0.12+light*0.68 if race else 0.17+light*0.29
@@ -177,56 +183,11 @@ func lighting(time):
 	for bulb in trim_lights:
 		bulb.light_energy=(1-light)*1.45
 		bulb.visible=light<0.96 and quality.tier==3
-	for beam in beacons:
-		beam.rotation.y=sin(time*TAU/12)*0.69-PI/2
-		beam.light_energy=(1-light)*4.0
-	for rotor in wheels: rotor.rotation.z=time*TAU/20
 
 func tree(o,p,kind):
 	if kind==0: scenery.palm(o,p,rng)
 	elif kind in [2,4]: scenery.fir(o,p,rng,kind==4)
 	else: scenery.orchard(o,p,rng,kind==1)
-
-func lighthouse(o,p):
-	var beam=SpotLight3D.new()
-	o.add_child(beam)
-	beam.position=p+Vector3.UP*8.1
-	beam.spot_angle=12
-	beam.spot_range=60
-	beam.rotation.x=-0.21
-	beacons.append(beam)
-	for i in 5:
-		S.cyl(o,p+Vector3.UP*(0.75+1.5*i),1.36-i*0.11,1.5,WHITE if i%2==0 else RED,1.25-i*0.11)
-	S.cyl(o,p+Vector3.UP*7.6,1.17,0.24,NAVY)
-	S.cyl(o,p+Vector3.UP*8.15,0.73,0.96,lamp)
-	S.cyl(o,p+Vector3.UP*9,1.15,0.85,RED,0)
-	for i in 3: S.box(o,p+Vector3(0,1+3*i,1.32-0.22*i),Vector3(0.35,0.65,0.1),NAVY)
-
-func building(o,p,kind):
-	scenery.prop(o,"street_lamp_02",p+Vector3(-sign(p.x)*2.5,2.2,0),0.87,-sign(p.x)*PI/2)
-	var high = rng.randf_range(6,14) if kind==3 else 3.7
-	var frame=S.paint("#272e36",0.32,0.37)
-	var timber=scenery.surface("dark_wood",2.0)
-	S.box(o,p+Vector3(0,0.29,0),Vector3(5.2,0.58,5.2),frame)
-	S.box(o,p+Vector3(0,high-0.14,0),Vector3(5.29,0.29,5.29),frame)
-	S.box(o,p+Vector3(0,1.14,2.59),Vector3(1.07,2.3,0.12),timber)
-	S.box(o,p+Vector3(0,2.46,2.85),Vector3(1.42,0.12,0.89),frame)
-	if kind==3:
-		for k in range(2,int(high),2):
-			S.box(o,p+Vector3(0,k+0.49,0),Vector3(5.1,0.11,5.1),frame)
-	else:
-		S.box(o,p+Vector3(1.41,high+1.04,0.58),Vector3(0.52,2.18,0.53),"#8c5543")
-	S.box(o,p+Vector3.UP*high/2,Vector3(5,high,5),timber if kind in [2,4] else [scenery.surface("grey_plaster",2.0),"#ab684a","#89969d","#d7cec1"][rng.randi()%4])
-	S.cyl(o,p+Vector3.UP*(high+1),4.16,2,WHITE if kind==4 else "#ca5540",0,4,Vector3(0,PI/4,0))
-	for row in int(high/2):
-		for side in [-1,1]:
-			var y=1.6+row*2
-			S.box(o,p+Vector3(1.28*side,y,2.51),Vector3(1.35,1.34,0.12),"#594f48")
-			S.box(o,p+Vector3(1.28*side,y,2.58),Vector3(1.16,1.16,0.08),lamp)
-			S.box(o,p+Vector3(1.28*side,y,2.63),Vector3(0.052,1.17,0.05),WHITE)
-			S.box(o,p+Vector3(1.28*side,y-0.61,2.59),Vector3(1.46,0.12,0.38),WHITE)
-			S.box(o,p+Vector3(-sign(p.x)*2.51,y,1.28*side),Vector3(0.1,1.33,1.33),"#594f48")
-			S.box(o,p+Vector3(-sign(p.x)*2.58,1.6+row*2,1.28*side),Vector3(0.1,1.1,1.1),lamp)
 
 func chequer(o,p,wide,tall):
 	for j in wide:
@@ -285,7 +246,7 @@ func showroom(edit,roof=false):
 func curve(s):
 	return Car.Spec.curve(s,map)
 func ground(s):
-	return sin(s/48.0)*[0.24,1.6,2.9,0.52,3.4,0,1.65][map]
+	return sin(s/48.0)*[0.24,1.6,2.9,0.52,3.4,0,1.65,1.23][map]
 func point(s):
 	return Vector3(curve(s),ground(s),-s)
 func road_at(s):
@@ -328,93 +289,13 @@ func street_light(o,side):
 func chunk(index):
 	var o = group(stage)
 	ads.place(o,map,index)
-	if map==6:
-		if index%2==0:
-			for side in [-1,1]: street_light(o,side)
-		candy.build(o,index,scenery)
-		return o
-	for side in [-1,1]:
-		var water=(map==0 or map==2 and index in [4,5,6,7]) and side==1
-		scenery.roadbed(o,side,water)
-		scenery.verge(o,map,index,side,water)
-		if not water:
-			if map in [0,1,2]: scenery.grass(o,rng,side)
-			for j in (4 if map in [2,4] else 3):
-				var pos=Vector3(side*rng.randf_range(12.2,20.0),0,rng.randf_range(-9.5,9.5))
-				if (map==3 and j==0) or (j==1 and index%4==2 and map not in [2,3]):
-					pos.z=-4
-					pos.x=side*13.6
-					building(o,pos,map)
-				elif absf(pos.z)>2.5 or index%4!=0:
-					tree(o,pos,map)
-		if index%2==0: street_light(o,side)
-	if map==0 and index in [6,9,14,17]:
-		var p = Vector3(21,-0.01,1)
-		S.oval(o,p,Vector3(1.9,0.55,0.77),RED)
-		S.cyl(o,p+Vector3.UP*2.65,0.058,5.5,NAVY)
-		for j in 12:
-			var width = 2.6-j*0.21
-			S.box(o,p+Vector3(width/2,0.9+j*0.37,0),Vector3(width,0.38,0.06),GOLD if j in [2,3] else WHITE)
-	if map==0 and index in [3,12]:
-		for j in 3:
-			var p=Vector3(-10.8,0.92,j*3.35-3)
-			S.box(o,p,Vector3(2.3,1.97,2.7),["#799db3","#d49d57","#6da88f"][j])
-			S.box(o,p+Vector3(1.16,0,0),Vector3(0.06,1.86,1.26),WHITE)
-			S.cyl(o,p+Vector3.UP*1.42,2.16,0.99,WHITE,0,4,Vector3(0,PI/4,0))
-	if map==3 and index in [3,13]:
-		S.box(o,Vector3(11,3.5,0),Vector3(5.2,0.25,17),NAVY)
-		for j in [-1,1]:
-			S.box(o,Vector3(12,1.7,j*7),Vector3(0.26,3.7,0.26),NAVY)
-		S.box(o,Vector3(10.7,1.3,0),Vector3(1.9,2.45,12),RED)
-		for j in 9: S.box(o,Vector3(9.73,1.74,j*1.27-5),Vector3(0.1,1.15,1.0),lamp)
-	if map==4 and index in [4,5]:
-		S.box(o,Vector3(0,6.4,0),Vector3(18.5,0.5,20.15),"#795543")
-		S.box(o,Vector3(0,6.81,0),Vector3(18.7,0.34,20.15),WHITE)
-		for side in [-1,1]:
-			for j in 4:
-				S.box(o,Vector3(side*8.42,3.1,j*5-7.5),Vector3(0.45,6.4,0.51),"#694e3e")
-				S.box(o,Vector3(side*7.8,6,j*5-7.5),Vector3(0.48,0.12,0.96),lamp)
-	if map==1 and index in [6,14]:
-		for side in [-1,1]:
-			S.box(o,Vector3(side*8,0.9,0),Vector3(0.46,0.38,20),"#904028")
-			for j in 5: S.box(o,Vector3(side*8,0.56,j*4-8),Vector3(0.32,1.6,0.32),"#b86838")
-	if map==2 and index==10:
-		S.cyl(o,Vector3(-15,4,0),0.55,8,"#755441")
-		S.cyl(o,Vector3(-15,8.6,0),2.15,1.4,lamp)
-		S.cyl(o,Vector3(-15,10.1,0),2.55,1.9,RED,0)
-	if map==3 and index==6:
-		S.box(o,Vector3(11.3,7.5,-4),Vector3(3.2,15,3.2),RED)
-		S.cyl(o,Vector3(11.3,12.7,-2.35),1.31,0.1,WHITE,-1,24,Vector3(PI/2,0,0))
-		for ang in [-0.9,0.6]:
-			S.box(o,Vector3(11.3+sin(ang)*0.43,12.7+cos(ang)*0.43,-2.26),Vector3(0.09,0.93,0.1),NAVY,Vector3(0,0,-ang))
-		S.cyl(o,Vector3(11.3,16.4,-4),2.5,3,NAVY,0,4,Vector3(0,PI/4,0))
-	if map==4 and index==7:
-		S.box(o,Vector3(0,11,0),Vector3(62,0.12,0.12),NAVY)
-		for j in [-1,1]:
-			S.box(o,Vector3(j*8,9.4,0),Vector3(0.09,3,0.09),NAVY)
-			S.box(o,Vector3(j*8,8.3,0),Vector3(2.6,2.28,2),RED)
-			S.box(o,Vector3(j*8,8.67,0),Vector3(2.64,1.1,2.04),NAVY)
-	if index%8==4:
-		var p = Vector3(-12,0,1)
-		match map:
-			0: lighthouse(o,p)
-			1:
-				S.cyl(o,p+Vector3.UP*3,1.7,6,WHITE,1.05)
-				var rotor=group(o)
-				wheels.append(rotor)
-				rotor.position=p+Vector3(0,5.4,1.45)
-				for a in [0.0,PI/2]: S.box(rotor,Vector3.ZERO,Vector3(0.48,7,0.16),RED,Vector3(0,0,a))
-			2,4:
-				for side in [-1,1]: S.box(o,Vector3(side*8,3,0),Vector3(0.6,6,1),scenery.surface("dark_wood",3))
-				S.box(o,Vector3(0,6.3,0),Vector3(17,0.84,1),scenery.surface("dark_wood",4))
-				if map==4: S.box(o,Vector3(0,6.78,0),Vector3(17.2,0.21,1.1),WHITE)
-			3:
-				for j in 4:
-					S.oval(o,Vector3(10+j*1.5,10+sin(j*4)*3,j*2),Vector3(1.44,1.8,1.44),[RED,WHITE,GOLD,"#8c66fb"][j])
-	S.batch(o)
+	if index%2==0 and not (map==4 and index in [6,18]) and not (map==7 and index in [2,16]):
+		for side in [-1,1]: street_light(o,side)
+	if map==6: candy.build(o,index,scenery)
+	else: routes.build(o,index)
 	return o
 
-func driving(d,run,viewport):
+func driving(d,run,viewport,progress=Callable()):
 	race = true
 	map = run.route
 	reset()
@@ -422,15 +303,24 @@ func driving(d,run,viewport):
 	if run.tour:
 		tour_view=preload("tour_view.gd").new()
 		tour_view.build(self,run)
-	for j in (0 if run.tour else BLOCKS):
+	var blocks=0 if run.tour else BLOCKS
+	var steps=blocks+run.traffic.size()+1
+	for j in blocks:
 		var piece=chunk(j)
 		piece.visible=false
 		track.append(piece)
+		if progress.is_valid():
+			progress.call(float(j+1)/steps)
+			await get_tree().process_frame
 	for j in run.traffic.size():
 		var ai = Car.new()
 		stage.add_child(ai)
 		ai.build(Car.design(run.traffic[j].model),true)
 		others.append(ai)
+		if progress.is_valid():
+			ai.visible=false
+			progress.call(float(blocks+j+1)/steps)
+			await get_tree().process_frame
 	finish = group(stage)
 	chequer(finish,Vector3(-7.98,6.4,0),39,3)
 	for side in [-1,1]: S.box(finish,Vector3(side*8,3,0),Vector3(0.4,6,0.4),GOLD)
@@ -452,6 +342,9 @@ func driving(d,run,viewport):
 	mirror.world_3d = get_viewport().world_3d
 	configure(run.opts.graphics)
 	draw_race(run,run.opts.view,0)
+	if progress.is_valid():
+		progress.call(1.0)
+		await RenderingServer.frame_post_draw
 
 func draw_race(r,view,dt):
 	if quality.sample(dt): set_quality()
@@ -500,6 +393,7 @@ func draw_race(r,view,dt):
 			# The basis shares each join exactly, including on hills and through bends.
 			node.transform=Transform3D(Basis(Vector3.RIGHT,Vector3.UP,(a-b)/20.0),(a+b)*0.5-origin)
 		if map==6: candy.animate(r.world/60.0)
+		else: routes.animate(r.world/60.,r.opts.reduced,quality.tier)
 		for i in others.size():
 			var t = r.traffic[i]
 			var n = others[i]

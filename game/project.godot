@@ -16,9 +16,12 @@ General/channel_count=128
 [application]
 
 config/name="RaceItUp"
-config/version="0.8.2"
+config/version="0.8.4"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4")
+boot_splash/bg_color=Color(0, 0, 0, 0)
+boot_splash/image="res://assets/boot.png"
+boot_splash/minimum_display_time=650
 config/icon="res://assets/icon.svg"
 
 [display]
@@ -28,6 +31,8 @@ window/size/viewport_height=720
 window/size/window_width_override=1200
 window/size/window_height_override=675
 window/stretch/mode="canvas_items"
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
 window/size/min_width=640
 window/size/min_height=360
 tts/enable=true

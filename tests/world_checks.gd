@@ -13,12 +13,12 @@ func _initialize():
 		var r=Run.new(Profile.DEFAULTS,level,5,true,0,41)
 		r.start=0
 		r.tour.vehicles.clear()
-		for j in 260: r.step(true,false,0,false,false)
-		expect(r.speed==[61.25,78.75,96.25,113.75,131.25][level],"tier "+str(level))
+		for j in 420: r.step(true,false,0,false,false)
+		expect(r.speed==[90,120,150,180,210][level],"tier "+str(level))
 		r.step(true,false,0,false,true)
 		expect(r.speed<Run.CAPS[level]+.1,"tour gradual boost")
 		for j in 89: r.step(true,false,0,false,true)
-		expect(is_equal_approx(r.speed,Run.CAPS[level]*1.5),"nitro multiplier")
+		expect(is_equal_approx(r.speed,[150,180,210,240,270][level]),"tour boosted speed")
 		for j in 14300:
 			r.step(true,false,0,false,false)
 			r.events.clear()
@@ -61,7 +61,7 @@ func _initialize():
 	ads.free()
 	var old=profile.data.duplicate(true)
 	# Each entry is [stored revision, old setting, expected setting].
-	for entry in [[0,35,35],[0,90,Run.FULL_SPEED],[2,158,Run.FULL_SPEED],[2,90,90],[2,120,120],[3,200,200]]:
+	for entry in [[0,35,35],[0,90,Run.FULL_SPEED],[2,158,Run.FULL_SPEED],[2,90,90],[2,120,120],[3,200,Run.FULL_SPEED],[3,90,90],[4,300,Run.FULL_SPEED]]:
 		if entry[0]: old.speed_revision=entry[0]
 		else: old.erase("speed_revision")
 		old.options.limit=entry[1]

@@ -14,17 +14,19 @@ const DEFAULT_LENGTH = 2000
 const BOOST_RISE = 1.5
 const BOOST_FALL = 1.2
 const TRAFFIC_KMH = [49,63,77,91,105]
-const CAPS = [61.25,78.75,96.25,113.75,131.25]
-const FULL_SPEED = 200
-const BOOST=1.5
+const CAPS = [90,120,150,180,210]
+const BOOST_KMH = 60.0
+const ACCEL_KMH_S = [24,26,28,30,32]
+const FULL_SPEED = 300 # Dial range and unrestricted setting, above the 270 km/h peak.
 const LIMITS=[35,45,55,65,75,90,105,120,FULL_SPEED]
 const CRUISE = [35,42,56,63,77]
 const LANES = [-5.25,-1.75,1.75,5.25]
-const MAPS = ["Sunny Coast","Orchard Hills","Pine Valley","Rainbow Town","Snowcap Pass","World Tour","Candy Circuit"]
+const MAPS = ["Sunny Coast","Orchard Hills","Pine Valley","Rainbow Town","Snowcap Pass","World Tour","Candy Circuit","Car World"]
 # Index 5 belongs to the open world in previous saves.
-const COURSES=[0,1,2,3,4,6]
+const COURSES=[0,1,2,3,4,6,7]
 static func stamp(tier,course):
-	return 25+tier if course==6 else tier*5+course
+	# Preserve original tier-major stamps 0–24. Later courses get five IDs each.
+	return 25+(course-6)*5+tier if course>=6 else tier*5+course
 
 const LEVELS = ["First drive","Explorer","Cruiser","Racer","Champion"]
 var opts: Dictionary
@@ -220,8 +222,8 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 			if t.v>0 and t.d>0 and t.d<maxf(16.0,(speed/3.6-t.get("velocity",t.v))*3.2+10) and abs(t.x-x)<2.2:
 				desired = minf(desired,maxf(0,t.get("velocity",t.v)*3.6+(t.d-10)*2))
 				safe = true
-	# Roughly three to four seconds to road speed, with immediate response to a tap.
-	var acceleration = [24,26,28,30,32][level]
+	# Throttle response stays independent of the selected top speed.
+	var acceleration = ACCEL_KMH_S[level]
 	var rate = 78 if brake else (48 if braking or safe or base<0 else (acceleration if desired else 10))
 	if base*desired<0: desired = 0
 	previous_base=base
@@ -233,7 +235,9 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	# out on the same fixed clock, even on release or an empty tank.
 	boost_ramp=move_toward(boost_ramp,1.0 if boost else 0.0,DT/(BOOST_RISE if boost else BOOST_FALL))
 	boost_power=smoothstep(0.0,1.0,boost_ramp)
-	speed=minf(base+maxf(0.0,base)*(BOOST-1.0)*boost_power,opts.limit)
+	# Each tier gains 60 km/h at its cap. Scale with forward speed so
+	# launching, braking to a stop and reversing stay continuous.
+	speed=minf(boosted_speed(base,boost_power),opts.limit)
 	if boost:
 		fuel = maxi(0,fuel-20)
 		stats.nitro += 1
@@ -310,9 +314,15 @@ func recycle(t):
 	set_speed(t)
 	t.velocity=t.v
 
+func boosted_speed(normal,power):
+	return normal+BOOST_KMH*power*maxf(0.0,normal)/CAPS[level]
+
 func open_lane(t):
-	var closing=maxf(0.0,CAPS[level]*BOOST/3.6-t.v)
 	var preview=PREVIEW[level]
+	# Bound average speed over the warning interval, assuming full throttle
+	# and full boost. A slow car cannot reach its peak instantaneously.
+	var mean_base=minf(CAPS[level],maxf(0.,base)+ACCEL_KMH_S[level]*preview*.5)
+	var closing=maxf(0.0,minf(boosted_speed(mean_base,1.0),opts.limit)/3.6-t.v)
 	if t.d<maxf(38,closing*preview): return false
 	# Extra sight distance at the tops of hills on the climbing routes.
 	if route in [1,2,4] and sin((distance+t.d*0.5)/48.0)>0.48: return false

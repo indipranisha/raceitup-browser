@@ -14,7 +14,7 @@ func capture():
 		var mirror=SubViewport.new()
 		root.add_child(mirror)
 		var race=Run.new(Profile.DEFAULTS,3,i,true,9600,123)
-		race.distance=[38,46,42,72,97,0,0][i]
+		race.distance=[8,44,41,48,28,0,0,0][i]
 		world.driving(Car.design(i if i<5 else 0),race,mirror)
 		world.draw_race(race,3,0)
 		world.cam.position.y=2.2

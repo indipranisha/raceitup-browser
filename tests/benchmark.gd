@@ -28,6 +28,9 @@ func boot():
 		if a.begins_with("--preset="): pref.graphics=clampi(int(a.get_slice("=",1)),0,3)
 	var route=5 if "--tour" in OS.get_cmdline_user_args() else 3
 	if "--candy" in OS.get_cmdline_user_args(): route=6
+	if "--park" in OS.get_cmdline_user_args(): route=7
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--map="): route=clampi(int(a.get_slice("=",1)),0,Run.MAPS.size()-1)
 	race=Run.new(pref,4,route,true,26000,123)
 	race.start=0
 	race.base=Run.CAPS[race.level]

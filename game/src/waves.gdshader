@@ -1,13 +1,22 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform bool lake=false;
+uniform bool shore=false;
+uniform sampler2D ripples : repeat_enable,filter_linear_mipmap;
 varying vec2 local;
 void vertex(){local=VERTEX.xz;}
 void fragment(){
-	vec2 p=local;
-	float wave=sin(p.y*PI*0.4+sin(1.2*p.x+TIME))*0.033+sin(p.y*PI*1.4+p.x*0.91+TIME*1.4)*0.025;
-	float crest=sin(p.x*1.2+wave*24.0+TIME);
-	ALBEDO=mix(vec3(0.10,0.53,0.57),vec3(0.04,0.22,0.32),smoothstep(-24.0,16.0,p.x));
-	ALBEDO+=vec3(0.1,0.23,0.21)*smoothstep(0.74,1.0,crest)*0.42;
-	NORMAL=normalize(NORMAL+vec3(wave,0.0,crest*0.019));
-	ROUGHNESS=0.18;
+	// Both texture layers repeat exactly over the 20 m section boundary.
+	vec2 a=texture(ripples,local*.1+TIME*vec2(.029,.011)).rg-.5;
+	vec2 b=texture(ripples,local*.35+TIME*vec2(-.054,.007)).gr-.5;
+	float swell=sin(local.y*PI*.4+sin(1.2*local.x+TIME));
+	float crest=sin(local.x*1.2+swell*.7+TIME);
+	float deep=shore?smoothstep(-30.,-13.,local.x):1.;
+	vec3 blue=lake?vec3(.019,.137,.153):vec3(.012,.16,.255);
+	ALBEDO=mix(vec3(.076,.52,.49),blue,deep);
+	float foam=smoothstep(.45,.94,crest*.5+(a.x+b.y)*.7);
+	ALBEDO+=vec3(.72,.88,.84)*foam*(1.-deep)*.77;
+	vec3 ripple=vec3((a.x+b.y)*.14+.021*crest,0.,(b.x+a.y)*.104+.032*swell);
+	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*ripple);
+	ROUGHNESS=.135+foam*.18;
 }

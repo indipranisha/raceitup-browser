@@ -2,7 +2,7 @@ extends RefCounted
 const Car = preload("car.gd")
 const Run = preload("run.gd")
 const DEFAULTS = {"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
-var data = {"speed_revision":3,"version":1,"options":DEFAULTS.duplicate(),"cars":[],"slot":0,"clock":0,"stamps":[],"records":{},"queue":[]}
+var data = {"course_count":Run.COURSES.size(),"speed_revision":4,"version":1,"options":DEFAULTS.duplicate(),"cars":[],"slot":0,"clock":0,"stamps":[],"records":{},"queue":[]}
 const Paths=preload("install_paths.gd")
 var file:String
 var read_only=false
@@ -31,11 +31,11 @@ func _init(location="",legacy="user://profile.json"):
 		var parsed = JSON.new()
 		if parsed.parse(FileAccess.get_file_as_string(file+suffix))==OK and valid(parsed.data):
 			data = parsed.data
-			# Unrestricted was stored as 90 in the earliest profiles, then 158.
+			# Unrestricted was stored as 90 in the earliest profiles, then 158 and 200.
 			var limit=data.options.get("limit")
-			if limit==158 or (not data.has("speed_revision") and limit==90):
+			if limit==158 or limit==200 or (not data.has("speed_revision") and limit==90):
 				data.options.limit=Run.FULL_SPEED
-			data.speed_revision=3
+			data.speed_revision=4
 			data.options.erase("duration") # Legacy timed records retain their own keys.
 			data.options.merge(DEFAULTS)
 			if data.has("posters"): data.posters=data.posters.map(func(id): return int(id))
@@ -45,13 +45,18 @@ func _init(location="",legacy="user://profile.json"):
 			data.options.view = int(data.options.view)
 			data.clock = int(data.clock)
 			if not data.has("player"):
-				# Preserve any tier unlocked before the sixth map was added.
+				# Single-driver saves predate Candy Circuit.
 				data.player=""
 				data.others={}
 				data.unlocked=0
-				for tier in 4:
-					if count(tier)<5: break
-					data.unlocked=tier+1
+				preserve_unlocks(data,5)
+			else:
+				for other in data.others.values():
+					other.stamps=other.stamps.map(func(value): return int(value))
+				if not data.has("course_count"):
+					preserve_unlocks(data,6)
+					for other in data.others.values(): preserve_unlocks(other,6)
+			data.course_count=Run.COURSES.size()
 			for i in range(data.cars.size(),Car.TYPES.size()): data.cars.append(Car.design(i))
 			if suffix:
 				warning = "Restored backup" if suffix==".bak" else "Recovered interrupted save"
@@ -141,7 +146,7 @@ func valid(v):
 			if not index_ok(id,5) or v.posters.count(id)!=1: return false
 	for d in v.cars:
 		if not valid_car(d): return false
-	var allowed={"length_m":Run.LENGTHS,"limit":Run.LIMITS+[158]}
+	var allowed={"length_m":Run.LENGTHS,"limit":Run.LIMITS+[158,200]}
 	for key in DEFAULTS:
 		var val=v.options.get(key,DEFAULTS[key])
 		if DEFAULTS[key] is bool:
@@ -166,7 +171,7 @@ func valid(v):
 func valid_scores(v):
 	if not v is Dictionary or not v.get("records") is Dictionary or not v.get("stamps") is Array or not index_ok(v.get("unlocked",0),4): return false
 	for stamp in v.stamps:
-		if not index_ok(stamp,29) or v.stamps.count(stamp)!=1: return false
+		if not index_ok(stamp,Run.COURSES.size()*Run.LEVELS.size()-1) or v.stamps.count(stamp)!=1: return false
 	for record_set in v.records.values():
 		if not record_set is Dictionary: return false
 		for k in record_set:
@@ -240,6 +245,15 @@ func switch_player(raw):
 	data.stamps=prior.stamps
 	data.unlocked=prior.unlocked
 	return false
+
+# Grandfather progress without granting a stamp for a route never driven.
+func preserve_unlocks(driver,previous_count):
+	var previous=Run.COURSES.slice(0,previous_count)
+	driver.unlocked=int(driver.get("unlocked",0))
+	for level in range(driver.unlocked,4):
+		for course in previous:
+			if not driver.stamps.has(Run.stamp(level,course)): return
+		driver.unlocked=level+1
 
 func open_level():
 	for tier in range(int(data.unlocked),5):

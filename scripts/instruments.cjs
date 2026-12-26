@@ -39,14 +39,15 @@ function dial(tach) {
  s+=circle(144,'none','#070e17',4)+circle(148,'none','#4b5d6f',1)
  s+=arc(260,-135,red,'#153e56',24)+arc(260,red,135,'#a31c11',24)
  s+=arc(274,-135,red,'#58eaff',4)+arc(274,red,135,'#ff5329',4)
- for(let k=0;k<=80;k++) {
-   const major=k%10===0,half=k%5===0,a=-135+k*270/80
+ const ticks=tach?80:100
+ for(let k=0;k<=ticks;k++) {
+   const major=k%10===0,half=k%5===0,a=-135+k*270/ticks
    const len=major?46:half?30:15, w=major?8:half?5:3
    const col=a>=red?'#ff694d':major?'#ffffff':half?'#d2f7ff':'#8ed4ec'
    s+=`<path transform="rotate(${a})" d="M${-w/2} -270 h${w} l-0.6 ${len} h-${w-1.2} Z" fill="${col}"/>`
    if(major) {
      const [x,y]=point(tach?192:183,a)
-     s+=label(tach?k/10:2.5*k,x,y+15,tach?54:38,a>=red?'#ff764c':'#fff')
+     s+=label(tach?k/10:3*k,x,y+15,tach?54:38,a>=red?'#ff764c':'#fff')
    }
  }
  s+=label(tach?'RPM':'km/h',0,96,30,'#cbecff')
@@ -61,10 +62,10 @@ function pod() {
  let s='<path d="M6 81 Q2 66 15 53 Q59 3 156 3 T297 53 Q310 66 306 81 L293 110 Q289 117 277 117 H35 Q23 117 19 110Z" fill="url(#pod)" stroke="#080e15" stroke-width="6"/>'
  s+='<path d="M6 81 Q2 66 15 53 Q59 3 156 3 T297 53 Q310 66 306 81 L293 110 Q289 117 277 117 H35 Q23 117 19 110Z" fill="none" stroke="url(#rim)" stroke-width="2.5"/>'
  s+='<g transform="translate(156 174)">'+arc(162,-48,48,'#020709',11)+arc(162,-48,30,'#285263',6)+arc(162,30,48,'#91322c',6)
- for(let i=0;i<=32;i++) s+=arc(151,-48+3*i-.28,-48+3*i+.28,i>=26?'#ff8865':'#bfd8e9',i%4?4:9)
- for(let i=0;i<=4;i++) {
-   const [x,y]=point(137,-48+i*24)
-   s+=label(i*50,x,y+4,11,i===4?'#ff8a65':'#c6ddea')
+ for(let i=0;i<=36;i++) s+=arc(151,-48+96*i/36-.28,-48+96*i/36+.28,i>=30?'#ff8865':'#bfd8e9',i%6?4:9)
+ for(let i=0;i<=6;i++) {
+   const [x,y]=point(137,-48+i*16)
+   s+=label(i*50,x,y+4,11,i>=5?'#ff8a65':'#c6ddea')
  }
  s+='</g>'
  return s+'<path d="M68 89 H244" stroke="#435666" stroke-width="1"/>'

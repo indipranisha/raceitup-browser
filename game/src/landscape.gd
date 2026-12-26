@@ -25,6 +25,9 @@ func prepare(kind,sky):
 	road.set_shader_parameter("asphalt",load("res://assets/nature/clean_asphalt.jpg"))
 	road.set_shader_parameter("wear",load("res://assets/nature/worn_asphalt.jpg"))
 	sea.shader=preload("waves.gdshader")
+	sea.set_shader_parameter("ripples",preload("res://assets/nature/grey_plaster.jpg"))
+	sea.set_shader_parameter("lake",kind==2)
+	sea.set_shader_parameter("shore",kind in [0,2])
 	ground=surface(GROUND[mini(kind,4)],5.0).duplicate()
 	if kind in [1,2]: ground.albedo_color=Color("#9aba72")
 	var which="twig" if kind in [2,4] else "leaves"
@@ -34,8 +37,8 @@ func prepare(kind,sky):
 	branches.set_shader_parameter("snowy",kind==4)
 	bark=surface("palm_bark",2.0)
 	sky.set_shader_parameter("panorama",load("res://assets/nature/"+SKIES[kind]+".hdr"))
-	sky.set_shader_parameter("exposure",[4.7,0.7,4.7,2.05,1.75,2.3][kind])
-	sky.set_shader_parameter("rotation",[0.08,0.0,0.3,0.76,0.2,0.16][kind])
+	sky.set_shader_parameter("exposure",[4.7,0.7,1.65,1.82,1.48,2.3][kind])
+	sky.set_shader_parameter("rotation",[0.08,0.0,0.3,0.76,0.77,0.16][kind])
 	sky.set_shader_parameter("studio",float(kind==5))
 
 func strip(o,x,y,width,m):
@@ -134,16 +137,24 @@ func orchard(o,p,rng,fruit,foliage=branches):
 func grass(o,rng,side):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 220:
-		var a=Vector3(side*rng.randf_range(8.5,14),-0.11,rng.randf_range(-10,10))
-		var b=Vector3(rng.randf_range(-0.055,0.055),0,0.041)
-		st.set_color(Color("#364826").lerp(Color("#829049"),rng.randf()))
-		for v in [a-b,a+b,a+Vector3(0.04,rng.randf_range(0.14,0.38),0.14)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	var mat=S.paint("#babfac")
+	for i in 162:
+		var a=Vector3(side*rng.randf_range(8.5,14),-.078,rng.randf_range(-10,10))
+		var green=Color("#344519").lerp(Color("#967b30"),rng.randf())
+		for j in 5:
+			var out=Vector3(sin(j*2.4+i),0,cos(j*2.4+i))
+			var b=out.cross(Vector3.UP)*.019
+			var base=a+out*.052
+			var tip=base+out*.115+Vector3.UP*rng.randf_range(.11,.36)
+			for v in [base-b,base+b,tip]:
+				st.set_normal((Vector3.UP+out*.72).normalized())
+				st.set_color(green if v==tip else green.darkened(.49))
+				st.add_vertex(v)
+	var mat=S.paint("#e5dfa4",.84)
 	mat.vertex_color_use_as_albedo=true
-	S.add(o,st.commit(),Vector3.ZERO,mat)
+	var patch=S.add(o,st.commit(),Vector3.ZERO,mat)
+	patch.set_meta("keep",true)
+	patch.visibility_range_end=54
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Keep the original mesh LODs separate from the batched road sections.
 var props={}

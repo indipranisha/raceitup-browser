@@ -1,6 +1,12 @@
 # RaceItUp Browser
 
-Browser edition of RaceItUp, based on the desktop 0.8.2 source. Intended deployment is `https://raceitup.prateekdubey.in/run/`.
+[Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
+
+This edition uses the courses, physics and artwork from [RaceItUp 0.8.4](https://github.com/indipranisha/RaceItUp/tree/v0.8.4).
+
+Choose **Drive → Car World → Play** for the tyre arch, pit garages and moving coaster. Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town and Snowcap Pass have new scenery, lighting and road surfaces. Candy Circuit stays sixth and World Tour remains separate. Returning players keep their stamps and unlocked levels. There are now seven stamps per level.
+
+At Full speed, levels 1–5 reach 90, 120, 150, 180 and 210 km/h. Full Nitrox adds up to 60 km/h, with a peak of 270 km/h. Hold Shift and W or press Go and the lightning bolt together. Both dashboard and cockpit gauges read up to 300 km/h.
 
 Car customization, local driver profiles, races, Free Roam, World Tour, traffic, touch controls and keyboard controls are retained. New browser profiles start with Low graphics, motion blur off and the rearview mirror off. Players can enable the mirror with M. Browser rendering is capped at Balanced quality and a 1280 × 720 canvas, with a 60 fps limit. Actual frame rate depends on the device.
 

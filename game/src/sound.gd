@@ -313,7 +313,7 @@ func drive(r):
 	if not r:
 		skid.volume_db=-80
 		return
-	var region=r.tour.BIOMES[r.tour.region] if r.tour else (1 if r.route==6 else r.route)
+	var region=r.tour.BIOMES[r.tour.region] if r.tour else [0,1,2,3,4,0,1,3][r.route]
 	var bed=bank[["surf","meadow","woods","town","snow"][region]]
 	if ambience.stream!=bed:
 		ambience.stream=bed
