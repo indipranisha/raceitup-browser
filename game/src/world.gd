@@ -487,24 +487,28 @@ func draw_race(r,view,dt):
 		var idx=floori(last/20.0)
 		var origin=point(last)
 		load_sections(idx)
+		# Keep the chase camera and nearby roadside props covered when reversing.
+		var ahead = 186.0 if quality.tier==1 else 240.0
+		var behind = ahead if r.opts.mirror else 40.0
 		for j in sections.size():
 			var mid=(idx+j-BEHIND)*20.0
 			var node=sections[j]
+			node.visible = mid >= last-behind and mid < last+ahead
+			if not node.visible: continue
 			var a=point(mid-10)
 			var b=point(mid+10)
 			# The basis shares each join exactly, including on hills and through bends.
 			node.transform=Transform3D(Basis(Vector3.RIGHT,Vector3.UP,(a-b)/20.0),(a+b)*0.5-origin)
-			node.visible=absf(mid-last)<(186 if quality.tier==1 else 240)
 		if map==6: candy.animate(r.world/60.0)
 		for i in others.size():
 			var t = r.traffic[i]
 			var n = others[i]
+			n.visible = absf(t.d)<152 and (r.opts.mirror or t.d > -20)
+			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
 			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
 			n.position = road_at(last+offset)+Vector3(lerpf(t.get("old_x",t.x),t.x,fraction),0.018,0)
 			n.look_at(n.position+tangent(last+offset)*(1 if t.v>=0 else -1))
-			n.visible = abs(t.d)<152
-			if not n.visible: continue
 			if n.near_wheels(absf(offset),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,clampf((t.x-t.get("old_x",t.x))*20,-1,1)*signf(t.v))
 			n.lights(r.lamps or r.world<2700 or r.world>=20700,absf(t.get("velocity",t.v))<absf(t.v)*0.8,r.indicator(t))
 	var ease=1.0-exp(-dt*14)
@@ -558,5 +562,6 @@ func draw_race(r,view,dt):
 		var factor=tan(deg_to_rad(cam.fov*0.5))/tan(deg_to_rad(34.0))
 		cockpit.scale=Vector3(factor,factor,1.0)
 		cockpit.drive(r,dt)
+	if not r.opts.mirror: return
 	rear.position = eye+(-tangent_now*(car.length_z+.13) if r.tour else road_at(last-car.length_z-.13))+Vector3.UP*1.52
 	rear.look_at(rear.position-tangent_now*15-Vector3.UP*0.65)

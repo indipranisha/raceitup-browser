@@ -59,7 +59,7 @@ func choose(game):
 		ui.button("Select",752,471,163,45,func(): apply.call(names[menu.selected]),UI.TEAL,"",20)
 	else:
 		ui.text("Read-only folder. Play without saving." if profile.read_only else "Names and scores stay in this browser.",333,448,614,52,19,"#a9deff")
-	field.grab_focus()
+	if not field.has_meta("web_input"): field.grab_focus()
 
 func global_board(game):
 	var ui=game.ui

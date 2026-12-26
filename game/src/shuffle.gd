@@ -83,8 +83,12 @@ func build(ui,garage,environment,quiet,sound_node,seed_value):
 	for d in cars:
 		var vp=SubViewport.new()
 		vp.own_world_3d=true
-		vp.size=Vector2i(624,324)
-		vp.msaa_3d=Viewport.MSAA_2X if not quiet else Viewport.MSAA_DISABLED
+		# Nine previews are prepared together for cards displayed at 390 by 202.
+		if ui.touch_web:
+			vp.size=Vector2i(390,202)
+		else:
+			vp.size=Vector2i(624,324)
+			vp.msaa_3d=Viewport.MSAA_2X if not quiet else Viewport.MSAA_DISABLED
 		vp.render_target_update_mode=SubViewport.UPDATE_ONCE
 		add_child(vp)
 		var cam=Camera3D.new()

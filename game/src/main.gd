@@ -115,7 +115,7 @@ func screen(name,go_back=Callable()):
 func refocus(name):
 	if name!=page or page=="race": return
 	for n in ui.get_children():
-		if n is Button and n.text and n.text==focus_memory.get(name) and not n.disabled:
+		if n is Button and n.visible and n.text and n.text==focus_memory.get(name) and not n.disabled:
 			n.grab_focus()
 			return
 	if ui.focus_first: ui.focus_first.grab_focus()
@@ -297,12 +297,20 @@ func make_hud(fresh):
 	hud.info.add_theme_constant_override("outline_size",8)
 	hud.info.add_theme_color_override("font_outline_color",Color(NAVY))
 	hud.speed=ui.text("",584,630,112,54,39)
-	touch_button("left",29,584,92,90,"back","")
-	touch_button("right",140,584,92,90,"next","")
-	touch_button("brake",853,586,96,88,"","Stop",RED)
-	touch_button("reverse",969,586,101,88,"","Back")
-	touch_button("forward",1091,559,144,115,"","Go",GREEN)
-	touch_button("boost",1111,457,104,80,"boost","","#e68012")
+	if ui.touch_web:
+		touch_button("left",24,554,128,120,"back","")
+		touch_button("right",170,554,128,120,"next","")
+		touch_button("brake",826,554,120,120,"","Stop",RED)
+		touch_button("reverse",962,554,120,120,"","Back")
+		touch_button("forward",1098,540,158,134,"","Go",GREEN)
+		touch_button("boost",1120,408,114,114,"boost","","#e68012")
+	else:
+		touch_button("left",29,584,92,90,"back","")
+		touch_button("right",140,584,92,90,"next","")
+		touch_button("brake",853,586,96,88,"","Stop",RED)
+		touch_button("reverse",969,586,101,88,"","Back")
+		touch_button("forward",1091,559,144,115,"","Go",GREEN)
+		touch_button("boost",1111,457,104,80,"boost","","#e68012")
 	hud.notice = ui.panel(434,218,412,118,"#0d244bed",30,4)
 	hud.message = ui.text("",435,220,410,112,45)
 	hud.skip = ui.button("Skip",545,357,190,62,skip_repair,BLUE)
@@ -518,7 +526,10 @@ func update_hud(dt):
 	hud.notice.visible = msg!=""
 	hud.message.visible = msg!=""
 	hud.skip.visible = r.recovery<=180 and r.recovery>120 and not r.hidden
-	hud.hint.text = "W / Up  Go    A D / Arrows  Steer    S / Down  Back" if not tutorial[0] else ("A D / Left Right   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
+	if ui.touch_web and not keyboard_drive:
+		hud.hint.text = "Hold Go to drive. Hold an arrow to steer." if not tutorial[0] else "Use the arrows to steer. Hold Go and the bolt to boost."
+	else:
+		hud.hint.text = "W / Up  Go    A D / Arrows  Steer    S / Down  Back" if not tutorial[0] else ("A D / Left Right   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
 	hud.hint.visible = opts.hints and not r.recovery and not r.start and r.elapsed<240 and not tutorial[1]
 	hud.hint_back.visible = hud.hint.visible
 	hud.frame.visible=r.opts.mirror
@@ -539,10 +550,13 @@ func pause():
 	ui.button("Settings",656,279,378,76,settings,NAVY,"gear",29)
 	ui.button("Garage",245,389,378,76,confirm.bind(garage.open),TEAL,"car",29)
 	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"back",29)
-	ui.button("M   Mirror   "+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
+	ui.button(("Mirror   " if ui.touch_web else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
 	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
 	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates],124,574,1032,44,20)
-	ui.text("L   Lights     •     H   Horn     •     V   Camera     •     Space   Brake     •     Shift + W   Nitrox",35,611,1210,56,22)
+	if ui.touch_web:
+		ui.text("Hold Go and the lightning bolt together to boost. Tap the camera to change view.",35,611,1210,56,22)
+	else:
+		ui.text("L   Lights     •     H   Horn     •     V   Camera     •     Space   Brake     •     Shift + W   Nitrox",35,611,1210,56,22)
 
 func resume():
 	make_hud(false)

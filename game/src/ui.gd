@@ -31,13 +31,18 @@ const ICONS = {
 var textures = {}
 var on_press = Callable()
 var focus_first
+var touch_web = OS.has_feature("web") and DisplayServer.is_touchscreen_available()
 func _ready():
 	size = Vector2(1280,720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func clear():
 	for n in get_children():
-		remove_child(n)
+		# A touch release can still be traversing this control when it changes screens.
+		if OS.has_feature("web"):
+			n.hide()
+		else:
+			remove_child(n)
 		n.queue_free()
 	focus_first = null
 
@@ -56,6 +61,21 @@ func place(n,x,y,w,h):
 	add_child(n)
 	n.position = Vector2(x,y)
 	n.size = Vector2(w,h)
+	if touch_web and n is LineEdit:
+		# A native input receives the tap directly, as required by iOS Safari.
+		var keyboard=JavaScriptBridge.get_interface("raceitupKeyboard")
+		if keyboard:
+			var callback=JavaScriptBridge.create_callback(func(args):
+				if args[0]=="focus":
+					n.focus_entered.emit()
+				elif args[0]=="input":
+					n.text=str(args[1])
+					n.text_changed.emit(n.text)
+				elif args[0]=="submit":
+					n.text_submitted.emit(n.text))
+			n.set_meta("web_input",callback)
+			var field=keyboard.add(x/size.x,y/size.y,w/size.x,h/size.y,n.text,n.placeholder_text,n.max_length,callback)
+			n.tree_exiting.connect(func(): field.remove())
 	return n
 
 func panel(x,y,w,h,color=NAVY,r=24,b=0):

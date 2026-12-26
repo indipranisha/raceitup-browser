@@ -7,12 +7,106 @@
 <title>Play RaceItUp</title>
 $GODOT_HEAD_INCLUDE
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#081b30;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}canvas{display:block;outline:0;width:min(100vw,177.777vh)!important;height:min(100vh,56.25vw)!important;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at top,#235781,#081b30)}h1{font-size:clamp(40px,8vw,76px);margin:0 0 12px}p{max-width:500px;line-height:1.5;color:#c5e3f4}button{padding:18px 32px;border:0;border-radius:16px;background:#42ad79;color:#061b2e;font:700 22px system-ui;cursor:pointer}progress{width:100%;margin-top:20px;accent-color:#42ad79}a{color:#b8e9ff}#message{white-space:pre-wrap}#rotate{display:none;position:fixed;bottom:0;left:0;right:0;padding:8px;background:#102c50;text-align:center;pointer-events:none}@media(orientation:portrait){#rotate{display:block}}
+* { box-sizing: border-box }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #081b30;
+  color: white;
+  font-family: system-ui, sans-serif;
+}
+/* Safari's expanded toolbars can hide both ends of a 100vh canvas. */
+#stage, #loading {
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#stage {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  touch-action: none;
+}
+canvas {
+  display: block;
+  outline: 0;
+  touch-action: none;
+  /* Godot writes inline dimensions based on device pixel ratio. */
+  width: min(100vw, 177.777vh) !important;
+  height: min(100vh, 56.25vw) !important;
+  width: min(100cqw, 177.777cqh) !important;
+  height: min(100cqh, 56.25cqw) !important;
+}
+#loading {
+  display: flex;
+  text-align: center;
+  overflow: auto;
+  background: radial-gradient(ellipse at top, #235781, #081b30);
+}
+.launch {
+  margin: auto;
+  display: grid;
+  gap: 18px;
+  width: min(100%, 548px);
+  padding: 24px;
+}
+h1 { font-size: clamp(40px, 8vw, 76px); margin: 0 }
+p { margin: 0; line-height: 1.5; color: #c5e3f4 }
+button {
+  padding: 18px 32px;
+  border: 0;
+  border-radius: 16px;
+  background: #42ad79;
+  color: #061b2e;
+  font: 700 22px system-ui;
+  cursor: pointer;
+}
+progress { width: 100%; accent-color: #42ad79 }
+a { color: #b8e9ff }
+.game-input { position: fixed; opacity: 0; font: 18px system-ui; text-align: center; border-radius: 10px; border: 2px solid #ffdf61 }
+.game-input:focus { opacity: 1; z-index: 1; color: #081b30; background: white }
+#message { white-space: pre-wrap; overflow-wrap: anywhere }
+#rotate { display: none }
+@media (max-height: 440px) {
+  .launch { gap: 10px; padding: 12px; font-size: 15px }
+  h1 { font-size: 32px }
+  button { padding: 11px; font-size: 20px }
+  .intro { display: none }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  #rotate {
+    display: block;
+    position: fixed;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 100%;
+    text-align: center;
+    pointer-events: none;
+    padding: 8px;
+    color: #c5e3f4;
+  }
+  #loading ~ #rotate { display: none }
+}
 </style>
 </head>
 <body>
-<canvas id="canvas" tabindex="0" aria-label="RaceItUp driving game">Your browser needs canvas support.</canvas>
-<section id="loading"><h1>RaceItUp</h1><p>Customize your car and explore. Use WASD or arrow keys, or the on-screen controls.</p><button id="start">Play</button><progress id="progress" hidden></progress><p id="message">For the best view on a phone, turn it sideways. Progress stays in this browser.</p><a href="https://raceitup.prateekdubey.in/">Back to RaceItUp</a></section>
+<div id="stage">
+  <canvas id="canvas" tabindex="0" aria-label="RaceItUp driving game">Your browser needs canvas support.</canvas>
+</div>
+<section id="loading">
+  <div class="launch">
+    <h1>RaceItUp</h1>
+    <p class="intro">Customize your car and explore. Use WASD or arrow keys, or the on-screen controls.</p>
+    <button id="start">Play</button>
+    <progress id="progress" aria-label="Loading game" hidden></progress>
+    <p id="message" role="status">Progress stays in this browser.</p>
+    <a href="https://raceitup.prateekdubey.in/">Back to RaceItUp</a>
+  </div>
+</section>
 <div id="rotate">Turn your phone sideways for a wider view.</div>
 <script src="$GODOT_URL"></script>
 <script>
@@ -27,6 +121,54 @@ start.addEventListener('click',async()=>{
   document.getElementById('loading').remove();document.getElementById('canvas').focus();
  }catch(error){document.getElementById('message').textContent='The game could not start. Check that hardware acceleration and WebGL 2 are enabled, then reload.\n'+String(error);start.disabled=false;start.textContent='Try again';}
 });
+// Godot draws the unfocused field. Give Safari a real input under the finger
+// so it can open the keyboard synchronously and handle composition and paste.
+window.raceitupKeyboard = {
+  add(x, y, width, height, text, placeholder, limit, notify) {
+    const canvas = document.getElementById('canvas');
+    const input = document.createElement('input');
+    input.className = 'game-input';
+    input.value = text;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', placeholder);
+    input.maxLength = limit;
+    input.autocomplete = 'off';
+    input.enterKeyHint = 'done';
+    const viewport = window.visualViewport;
+    function position() {
+      const box = canvas.getBoundingClientRect();
+      const editing = document.activeElement === input && viewport;
+      const w = editing ? Math.min(360, viewport.width - 24) : width * box.width;
+      const h = editing ? Math.min(44, viewport.height) : height * box.height;
+      input.style.width = w + 'px';
+      input.style.height = h + 'px';
+      input.style.left = (editing ? viewport.offsetLeft + (viewport.width - w)/2 : box.left + x * box.width) + 'px';
+      input.style.top = (editing ? viewport.offsetTop + (viewport.height - h)/2 : box.top + y * box.height) + 'px';
+    }
+    input.onfocus = () => { position(); notify('focus'); };
+    input.onblur = position;
+    input.oninput = () => notify('input', input.value);
+    input.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        input.blur();
+        notify('submit');
+      }
+    };
+    document.body.append(input);
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(canvas);
+    viewport?.addEventListener('resize', position);
+    viewport?.addEventListener('scroll', position);
+    return { remove() {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', position);
+      viewport?.removeEventListener('scroll', position);
+      input.remove();
+    }};
+  }
+};
 window.raceitupUpload={
  bytes:null,
  clear(){this.bytes=null;},
