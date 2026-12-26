@@ -1,3 +1,5 @@
+[![RaceItUp](https://raw.githubusercontent.com/indipranisha/RaceItUp/main/branding/social/banner.png)](https://raceitup.prateekdubey.in/run/)
+
 # RaceItUp Browser
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
@@ -13,6 +15,8 @@ Car customization, local driver profiles, races, Free Roam, World Tour, traffic,
 Audio uses Godot's browser backend. Saves and uploaded pictures stay in this browser's IndexedDB storage. Clearing site data removes them. Private browsing and storage restrictions can prevent persistence. Desktop saves are separate. The native updater is inactive on the web.
 
 ## Build
+
+The [brand kit](https://github.com/indipranisha/RaceItUp/tree/main/branding) lives in the desktop repository. Sync `game/assets/boot.png`, `icon.svg` and `wordmark.png` from that project together.
 
 Run `bash scripts/setup_web.sh` on macOS or Linux x86_64. It downloads checksum-verified Godot 4.4.1 and its matching single-threaded export template, then exports the game to `dist/run/`. The initial download includes the full official export-template archive.
 

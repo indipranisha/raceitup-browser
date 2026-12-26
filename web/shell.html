@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#102c50">
 <title>Play RaceItUp</title>
+<meta property="og:title" content="Play RaceItUp — Little drivers. Big adventures.">
+<meta property="og:image" content="https://raceitup.prateekdubey.in/assets/share.png">
+<meta name="twitter:card" content="summary_large_image">
 $GODOT_HEAD_INCLUDE
 <style>
 * { box-sizing: border-box }
@@ -13,7 +16,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #081b30;
+  background: #09152c;
   color: white;
   font-family: system-ui, sans-serif;
 }
@@ -46,7 +49,7 @@ canvas {
   display: flex;
   text-align: center;
   overflow: auto;
-  background: radial-gradient(ellipse at top, #235781, #081b30);
+  background: radial-gradient(ellipse at top, #235781, #09152c);
 }
 .launch {
   margin: auto;
@@ -63,15 +66,15 @@ button {
   padding: 18px 32px;
   border: 0;
   border-radius: 16px;
-  background: #42ad79;
+  background: #ffe34b;
   color: #061b2e;
   font: 700 22px system-ui;
   cursor: pointer;
 }
-progress { width: 100%; accent-color: #42ad79 }
+progress { width: 100%; accent-color: #ffe34b }
 a { color: #b8e9ff }
 .game-input { position: fixed; opacity: 0; font: 18px system-ui; text-align: center; border-radius: 10px; border: 2px solid #ffdf61 }
-.game-input:focus { opacity: 1; z-index: 1; color: #081b30; background: white }
+.game-input:focus { opacity: 1; z-index: 1; color: #09152c; background: white }
 #message { white-space: pre-wrap; overflow-wrap: anywhere }
 #rotate { display: none }
 @media (max-height: 440px) {
@@ -101,7 +104,7 @@ a { color: #b8e9ff }
 </div>
 <section id="loading">
   <div class="launch">
-    <h1><img src="index.png?v=0.8.4" alt="RaceItUp"></h1>
+    <h1><img src="index.png?v=0.8.4-r1" alt="RaceItUp"></h1>
     <p class="intro">Customize your car and explore. Use WASD or arrow keys, or the on-screen controls.</p>
     <button id="start">Play</button>
     <progress id="progress" aria-label="Loading game" hidden></progress>

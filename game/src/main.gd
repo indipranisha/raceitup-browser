@@ -693,7 +693,7 @@ func about():
 	screen("about",settings)
 	ui.heading("About",settings)
 	ui.panel(285,159,710,402,NAVY)
-	ui.text("RaceItUp",323,190,634,67,50,GOLD)
+	ui.wordmark(186,318)
 	ui.text("Version "+str(ProjectSettings.get_setting("application/config/version")),323,258,634,38,21)
 	var hint=ui.text("Open the game website in your browser",323,309,634,37,19,"#aceeff")
 	ui.button(WEBSITE,343,354,594,64,func():

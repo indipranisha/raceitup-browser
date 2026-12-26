@@ -159,14 +159,14 @@ func select(t,options,index,x,y,w,action):
 	n.item_selected.connect(action)
 	return place(n,x,y+29,w,45)
 
+func wordmark(y,width):
+	var logo = TextureRect.new()
+	logo.texture = preload("res://assets/wordmark.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = MOUSE_FILTER_IGNORE
+	return place(logo,(1280-width)/2.0,y,width,width*110.0/570.0)
+
 func title():
-	var font = FontVariation.new()
-	font.base_font = FONT
-	font.variation_transform = Transform2D(Vector2(1,0),Vector2(-0.16,1),Vector2.ZERO)
-	for j in [1,0]:
-		for a in [["Race",391,WHITE],["It",641,"#ffe34b"],["Up",724,"#ffe34b"]]:
-			var n = text(a[0],a[1],31+j*8,280,120,98,NAVY if j else a[2],0)
-			n.clip_text = false
-			n.add_theme_font_override("font",font)
-			n.add_theme_constant_override("outline_size",17)
-			n.add_theme_color_override("font_outline_color",Color(NAVY))
+	panel(397,25,486,119,"#09152cf5",26)
+	wordmark(43,444)
