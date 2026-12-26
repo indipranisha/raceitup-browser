@@ -38,3 +38,7 @@ static func sweep(a,b,forward,other,player_id,other_id):
 			leave=minf(leave,maxf(first,last))
 			if enter>leave: return -1.0
 	return enter
+
+# Project both oriented boxes onto the other car's lateral axis.
+static func side_span(forward,other,player_id,other_id):
+	return WIDTH[other_id]+absf(forward.dot(other))*WIDTH[player_id]+absf(forward.cross(other))*LENGTH[player_id]+.012

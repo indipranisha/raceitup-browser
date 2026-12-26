@@ -6,6 +6,9 @@ uniform sampler2D details : hint_normal,filter_linear_mipmap;
 uniform sampler2D orm : filter_linear_mipmap;
 uniform sampler2D artwork : source_color,filter_linear,repeat_disable;
 uniform float protection=0.0;
+uniform bool damaged=false;
+uniform vec4 dents[4];
+varying float panel_damage;
 uniform bool separate_wheels=true;
 uniform vec3 center;
 uniform vec3 extent;
@@ -22,6 +25,7 @@ uniform int signal;
 uniform bool stripes;
 uniform bool player;
 uniform bool lights;
+uniform bool showroom;
 uniform bool brake;
 uniform bool reverse_lights;
 uniform bool bonnet_view;
@@ -30,6 +34,22 @@ varying vec3 direction;
 varying vec3 cabin_eye;
 void vertex(){
 	pos=(VERTEX-center)/extent*vec3(-1.,0.5,-1.)+vec3(0.,0.5,0.);
+	panel_damage=0.;
+	// Fixed-size panel deformation in car space. No mesh rebuilds or extra passes.
+	if(damaged){
+		vec3 point=pos*metres;
+		for(int i=0;i<4;i++){
+			if(dents[i].w<=0.) continue;
+			vec3 d=point-dents[i].xyz;
+			vec3 outward=i<2?vec3(sign(dents[i].x),0.,0.):vec3(0.,0.,sign(dents[i].z));
+			vec3 q=d*vec3(1.24,2.34,1.24);
+			float falloff=1.-smoothstep(.0,1.,dot(q,q));
+			float depth=dents[i].w*falloff;
+			VERTEX+=outward*depth*extent/metres;
+			NORMAL=normalize(NORMAL+vec3(1.,-1.,1.)*q*depth*5.);
+			panel_damage=max(panel_damage,depth*4.);
+		}
+	}
 	vec3 camera_local=inverse(MODELVIEW_MATRIX)[3].xyz;
 	cabin_eye=(camera_local-center)/extent*vec3(-1.,0.5,-1.)+vec3(0.,0.5,0.);
 	direction=NORMAL*vec3(-1.,1.,-1.);
@@ -113,7 +133,7 @@ void fragment(){
 	if(!bespoke && separate_wheels && x>0.51 && tire<axle.z*1.025 && (tire<axle.z*0.955 || colored<0.44)) discard;
 	bool side=dir.x>dir.z && dir.x>dir.y*0.66;
 	bool rear=z>0.0;
-	float belt=model==2?0.681:(model==4?0.589:0.62);
+	float belt=model==2?0.681:(model==4?0.589:(model==8?.641:.62));
 	bool window=y>belt && y<0.947 && x<0.953 && z>doors.x-0.125 && z<doors.z+0.31 && colored<0.31 && brightness<0.49;
 	int part=0;
 	vec2 point=vec2(2.);
@@ -166,12 +186,16 @@ void fragment(){
 				cabin*=0.78+0.22*smoothstep(0.0,0.065,heat);
 			}
 		}
+		if(model>=7){
+			cabin*=.64;
+			driver_light*=.37;
+		}
 		base=mix(cabin,tint*0.52,tint_strength);
-		rough=0.16;
+		rough=showroom && model>=7?.205:.16;
 		metallic=0.19+0.25*tint_strength;
 		if(side && x>0.53){
 			float frame=abs(z-doors.y-0.065*(y-belt))*metres.z;
-			if(model==4 || model==1) frame=min(frame,abs(z-doors.z)*metres.z);
+			if(model==4 || model==1 || model==8) frame=min(frame,abs(z-doors.z)*metres.z);
 			float trim=1.-smoothstep(0.048,0.056,frame);
 			base=mix(base,vec3(0.038,0.046,0.057),trim);
 			rough+=0.16*trim;
@@ -302,7 +326,7 @@ void fragment(){
 	}
 	// Apply the maker's badge last on both the full and traffic materials.
 	// Preserve the uploaded 76:88 aspect and read left-to-right on either end.
-	if(abs(z)>0.80 && x<0.15 && !bonnet_view){
+	if(abs(z)>0.80 && x<0.15 && !bonnet_view && (model<7 || abs(z)*metres.z>(model==8?2.204:2.267))){
 		float grille=model==2?0.56:(model==1?0.507:(model==4?0.456:0.451));
 		float h=rear?(model==2?0.546:0.494):grille;
 		if(bespoke) h=rear?(model==6?.778:(model==8?.486:.51)):(model==6?.263:(model==5?.37:.36));
@@ -318,10 +342,98 @@ void fragment(){
 			coat=0.0;
 		}
 	}
-	ALBEDO=base;
+	if(model>=7){
+		vec2 m=vec2(pos.x*metres.x,y*metres.y);
+		// Cowl, bonnet perimeter and tailgate shut lines on the curved skin.
+		if(coat>.5 && dir.y>.57 && z<-.43 && y<.685){
+			float cut=abs(abs(m.x)-(.578+.098*(z+.94)));
+			float edge_aa=clamp(fwidth(cut),.002,.012);
+			base*=1.-.58*(1.-smoothstep(.001,.003+edge_aa,cut));
+		}
+		if(model!=8 && coat>.5 && z>.899 && dir.z>.57){
+			float u=abs(m.x);
+			float cut=min(abs(m.y-(model==8?.395:.565))+max(u-.454,0.),
+				abs(u-(.446+.17*(m.y-.57)))+max(.57-m.y,0.));
+			base*=1.-.52*(1.-smoothstep(.001,.004+min(.014,fwidth(cut)),cut));
+		}
+		// The lower door swage rolls the studio highlight towards the sill.
+		if(side && coat>.5 && abs(z)<.398 && y<.55){
+			float crease=m.y-(model==8?.388:.306)-.042*z;
+			base*=1.+.18*exp(-abs(crease)*89.)-.126*exp(-abs(crease-.028)*26.);
+		}
+		if(surface==1 && z<-.9 && abs(m.x)<.475){
+			// Fine perforations recede smoothly as the car gets smaller.
+			vec2 pattern=m*vec2(51.,64.);
+			float mesh=length(fract(pattern)-.5);
+			base*=.32+.43*smoothstep(.24,.45,mesh);
+			rough=.35;
+			metallic=.43;
+		}
+		if(surface==3){
+			metallic=.82;
+			rough=.196;
+		}
+		if(surface==4 && !lights) emission+=vec3(.23,.27,.30);
+		if(model==8){
+			// Reflector bowls in body coordinates. The cover stays visible in daylight.
+			float u=abs(m.x);
+			if(surface==6){
+				vec2 centre=m.y<.44?vec2(.687,.379):(m.y<.615?vec2(.591,.562):
+					(u>.638?vec2(.696,.66):vec2(.578,.669)));
+				vec2 local=(vec2(u,m.y)-centre)/(m.y<.44?vec2(.074,.032):vec2(.043,.037));
+				float radius=length(local);
+				float ring=1.-smoothstep(.05,.23,abs(radius-.69));
+				float spot=exp(-dot(local-vec2(.19,.36),local-vec2(.19,.36))*20.);
+				float iris=1.-smoothstep(.36,.55,radius);
+				float ridges=.5+.5*cos(38.*local.x+3.*local.y);
+				base=vec3(.024,.049,.079)+vec3(.32,.39,.45)*(ring*.55+.20*ridges+.40*spot);
+				metallic=.73;
+				rough=.105;
+				emission=vec3(.78,.9,1.)*(.42*spot+.06*iris+(lights?.52+1.64*iris+.32*ring:0.));
+			}
+			if(surface==4 && z<-.8){
+				rough=.155;
+				base=vec3(.51,.62,.68);
+				emission=vec3(.78,.91,1.)*(lights?1.35:.39);
+			}
+			if(rear_lamp){
+				// Separate smoked lenses from their narrow light guides.
+				float height=m.y;
+				float outer=1.-smoothstep(.008,.024,abs(height-(.91-.21*max(u-.73,0.))));
+				float lower=1.-smoothstep(.009,.029,abs(length((vec2(u,height)-vec2(.685,.813))*vec2(.94,1.))-.129));
+				float bar=1.-smoothstep(.005,.012,abs(height-.83));
+				float guide=height>1.3||height<.5?1.:(u<.443?bar:max(outer,lower));
+				float facets=.5+.5*cos(340.*height+1.8*cos(122.*u));
+				base=vec3(.109,.003,.006)+vec3(.38,.01,.008)*(.18*facets+.45*guide);
+				rough=.157;
+				metallic=.35;
+				float power=brake?1.75:(lights?.73:.135);
+				if(height>1.3 && !brake) power=.02;
+				emission=vec3(1.,.013,.006)*power*(.13+guide*.96);
+			}
+			if(surface==1 && z>.84 && y<.27){
+				rough=.32;
+				base*=.54;
+			}
+		}
+		if(showroom){
+			// Clearcoat catches the two long softboxes above the turntable.
+			// World-space reflections travel with the view as the player spins it.
+			vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(NORMAL));
+			float altitude=ray.y;
+			float beam=abs(altitude-.48+.09*ray.x-.12*ray.z);
+			float fill=abs(altitude-.755-.15*ray.z);
+			float wide=exp(-beam*beam*38.)*.093+exp(-fill*fill*46.)*.066;
+			float gloss=(1.-smoothstep(.014,.056,beam))*.088+(1.-smoothstep(.008,.022,fill))*.108;
+			float shine=window?.86:(surface==3?.84:coat*(1.-finish));
+			float fresnel=1.-max(0.,dot(normalize(NORMAL),VIEW));
+			emission+=vec3(.86,.935,1.)*shine*(wide+gloss)*(.62+fresnel);
+		}
+	}
+	ALBEDO=base*(1.-panel_damage);
 	NORMAL_MAP=texture(details,UV).rgb;
 	NORMAL_MAP_DEPTH=bespoke||window?0.0:0.24*(1.0-coat);
-	ROUGHNESS=rough;
+	ROUGHNESS=min(1.,rough+panel_damage*.7);
 	METALLIC=metallic;
 	CLEARCOAT=window?0.5:coat*(0.69-finish);
 	CLEARCOAT_ROUGHNESS=0.15;

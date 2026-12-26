@@ -80,6 +80,7 @@ func restore(r):
 	old_yaw=yaw
 	for t in vehicles:
 		if t.pos.distance_to(pos)<60:
+			r.clear_response(t)
 			t.orbit+=0.5
 			t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
 			t.before=t.pos
@@ -96,7 +97,7 @@ func drive(r,dz,turn):
 	var sign_travel=1 if dz>=0 else -1
 	var direction=signf(facing(a).dot(facing(road_angle)))
 
-	var steering=r.steer*clampf(0.29-absf(r.speed)*0.0017,0.051,0.265)
+	var steering=r.chassis.yaw_rate/maxf(.1,absf(r.speed)/3.6)*sign_travel
 	# A single tap toward a marked junction guides young drivers through
 	# the turn. Reverse cancels the assist so a driver can back out.
 	var link=connector(pos)
@@ -128,7 +129,7 @@ func drive(r,dz,turn):
 		if absf(angle_difference(yaw,approach))<0.57:
 			yaw=lerp_angle(yaw,approach,minf(0.25,absf(dz)*0.24))
 	else: yaw-=steering*dz
-	var candidate=pos+facing(yaw)*dz
+	var candidate=pos+facing(yaw)*dz+radial(yaw)*(r.chassis.kick*r.DT)
 	var distance=candidate.length()
 	var valid=distance>INNER-7.9 and distance<R+7.75
 	if distance>INNER+7.9 and distance<R-7.75:
@@ -136,15 +137,18 @@ func drive(r,dz,turn):
 		valid=sideways<9
 	# Soft turnback along beaches and lake shores, including at walking speed.
 	if not valid:
-		if absf(r.speed)>24 and not r.shield:
-			r.crash()
-			return
+		# Project the boundary normal onto the car's right axis.
+		var normal=radial(angle(candidate))*signf(distance-target)
+		if distance>INNER+7.9 and distance<R-7.75:
+			var road=connector(candidate)
+			normal=facing(road)*signf(candidate.dot(facing(road)))
+		r.brush_edge(signf(normal.dot(radial(yaw))),24.)
 		var inward=radial(a)*signf(target-radius)*sign_travel
 		yaw=lerp_angle(yaw,angle(inward)-PI/2,0.12)
 		candidate=before
-		if dz>0:
-			r.path-=dz
-			r.clean-=dz
+		r.trim_travel(dz)
+		dz=0.
+		if r.recovery: return
 	pos=candidate
 	region=zone(pos)
 	if not crossing and absf(pos.length()-target)<6.5:
@@ -152,22 +156,46 @@ func drive(r,dz,turn):
 		safe_yaw=angle(pos)
 	for t in vehicles:
 		t.before=t.pos
-		t.orbit+=t.v/60.0/R
-		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+		# Brake behind a stopped car on the same carriageway. A player
+		# reversing into traffic can still make contact with a bumper.
+		r.settle(t)
+		t.velocity=t.v+t.get("surge",0.)
+		var travel=facing(t.orbit)*signf(t.v)
+		var lead=(before-t.before).dot(travel)
+		if lead>0. and lead<28. and travel.dot(facing(yaw))>.65 and absf(before.length()-t.before.length())<2.1:
+			var room=maxf(0.,lead-Spec.LENGTH[r.model]-Spec.LENGTH[t.model]-.32)
+			t.velocity=signf(t.v)*minf(absf(t.velocity),room*1.45)
+		t.orbit+=t.velocity*r.DT/R
+		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75)+t.get("drift",0.))
 		if t.pos.distance_squared_to(pos)>81:
 			t.pass=false
 			continue
-		var axis=facing(t.orbit)
+		var axis=facing(t.orbit-t.get("twist",0.))
 		var hit=Spec.sweep(t.before-before,t.pos-pos,facing(yaw),axis,r.model,t.model)
 		if hit>=0:
 			if r.shield:
+				r.clear_response(t)
 				t.orbit+=0.65
 				t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
 				t.before=t.pos
 				continue
-			pos=before.lerp(pos,maxf(0.0,hit-0.01))
-			t.pos=t.before.lerp(t.pos,maxf(0.0,hit-0.01))
-			r.crash()
+			t.pass=true
+			var delta=(t.before-before).lerp(t.pos-pos,hit)
+			var right=radial(t.orbit)
+			var scrape=r.touch_car(t,delta,facing(yaw),axis,right)
+			if scrape and not r.recovery:
+				var side=signf(delta.dot(right))
+				var clearance=Spec.side_span(facing(yaw),axis,r.model,t.model)
+				pos-=right*side*maxf(0.,clearance-(t.pos-pos).dot(right)*side)
+				continue
+			var fraction=maxf(0.,hit-.001)
+			pos=before.lerp(pos,fraction)
+			r.trim_travel(dz*(1.-fraction))
+			# A car crossing our path must also stop at contact. If it
+			# is already driving away, allow it to open a gap.
+			if r.recovery or (t.pos-t.before).dot(delta)<0.:
+				t.pos=t.before.lerp(t.pos,fraction)
+				t.orbit=angle(t.pos)
 			return
 		if not t.pass and (t.before-before).dot(axis)*(t.pos-pos).dot(axis)<=0:
 			t.pass=true

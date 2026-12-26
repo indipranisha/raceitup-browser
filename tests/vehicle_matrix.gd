@@ -51,7 +51,8 @@ func exercise():
 			r.boost_power=.92
 			r.braking=true
 			r.steer=1.0 if tyre!=1 else -1.0
-			r.direction=r.steer
+			r.chassis.sample(r)
+			r.direction=r.chassis.steer(r,r.steer)
 			var mirror=SubViewport.new()
 			mirror.size=Vector2i(360,96)
 			root.add_child(mirror)
@@ -68,7 +69,11 @@ func exercise():
 			for view in 4:
 				for frame in 4:
 					world.draw_race(r,view,1.0/60)
-					await RenderingServer.frame_post_draw
+					if RenderingServer.render_loop_enabled:
+						await RenderingServer.frame_post_draw
+					else:
+						await process_frame
+						RenderingServer.force_draw(false)
 				count+=1
 				check(world.cam.current and world.cam.global_transform.is_finite(),"camera pose")
 				check(world.cockpit.visible==(view==1) and world.hood.visible==(view==2),"camera layers")
@@ -81,8 +86,11 @@ func exercise():
 					for pointer in world.cockpit.needles:
 						var screen=world.cam.unproject_position(pointer.global_position)/root.get_visible_rect().size
 						check(screen.y>.5 and screen.y<.76 and screen.x>.15 and screen.x<.43,"visible dial centre")
-				for w in world.car.wheels:
-					if w[2]: check(is_equal_approx(w[0].rotation.y,-r.steer*0.28),"wheel steering")
+				for i in world.car.wheels.size():
+					var hub=world.car.wheels[i][0]
+					var wheel=r.chassis.wheels[i]
+					check(is_equal_approx(hub.rotation.y,-wheel.angle),"wheel steering")
+					check(is_equal_approx(hub.position.y,world.car.radius+wheel.bump-wheel.compression),"wheel travel")
 				if "--snapshots" in OS.get_cmdline_user_args():
 					root.get_texture().get_image().save_png("user://night-%d-%d-%d.png"%[body,tyre,view])
 			mirror.free()

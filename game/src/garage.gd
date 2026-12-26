@@ -215,6 +215,7 @@ func switch(i):
 
 func update(key,value):
 	remember()
+	if key=="model" and value==8 and d.model!=8: d.horn=Car.CRETA_SIGNATURE
 	d[key]=value
 	refresh()
 

@@ -192,13 +192,22 @@ def save(style):
     reset()
     m=Model()
     length,w,height,front_z,rear_z,radius=SPECS[style]
-    if style=='formula':formula()
+    if style in ('creta','scala'):
+        from touring import build
+        build(m,style,SPECS[style],CODES)
+    elif style=='formula':formula()
     else:road_car(style)
     obj=m.build('Body')
     bpy.context.view_layer.objects.active=obj
     bm=bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
+    # Open glazing sheets have no enclosed volume to infer the outside.
+    bm.faces.ensure_lookup_table()
+    for start,end,side in getattr(m,'side_glazing',[]):
+        sheet=bm.faces[start:end]
+        if sum(f.normal.x*f.calc_area() for f in sheet)*side<0:
+            bmesh.ops.reverse_faces(bm,faces=sheet)
     bm.to_mesh(obj.data)
     bm.free()
     layer=obj.data.uv_layers.new()
@@ -226,4 +235,5 @@ def save(style):
     bpy.ops.wm.save_as_mainfile(filepath=str(base.with_suffix('.blend')),compress=True)
 
 if __name__=='__main__':
-    for style in SPECS:save(style)
+    for style in SPECS:
+        if '--road-only' not in sys.argv or style in ('creta','scala'): save(style)

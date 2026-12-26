@@ -8,6 +8,16 @@ func exercise():
 	root.add_child(sound)
 	sound.setup({"mute":false,"music":30,"sound":65},[])
 	await create_timer(0.1).timeout
+	var run=load("res://src/run.gd").new(load("res://src/profile.gd").DEFAULTS,4,6,true,0,23)
+	run.start=0
+	for route in [6,7,6]:
+		run.route=route
+		sound.drive(run)
+		await process_frame
+		if sound.ambience.stream!=sound.bank["candy" if route==6 else "park"] or not sound.ambience.playing:
+			printerr("Missing fallback ambience ",route)
+			quit(1)
+			return
 	sound.horn(1)
 	sound.fx("shuffle")
 	await create_timer(0.1).timeout

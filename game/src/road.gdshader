@@ -5,8 +5,22 @@ uniform sampler2D wear : source_color,repeat_enable,filter_linear_mipmap_anisotr
 uniform bool tour=false;
 uniform bool candy=false;
 uniform int route=0;
+uniform float travel;
+uniform vec2 phase;
 varying vec2 local;
-void vertex(){local=tour?UV:VERTEX.xz;}
+varying float metres;
+void vertex(){
+	local=tour?UV:VERTEX.xz;
+	float ahead=-(MODEL_MATRIX*vec4(VERTEX,1.)).z;
+	metres=tour?UV.y:travel+ahead;
+	float bank=.009*(1.-UV2.x);
+	if(!tour){
+		float bend=sin(phase.x+ahead/58.)*(6.+float(route)*1.7)/(58.*58.)+sin(phase.y+ahead/103.)*9./(103.*103.);
+		bank=clamp(bend*3.8,-.009,.009);
+	}
+	VERTEX.y+=bank*local.x;
+	NORMAL.x-=bank;
+}
 float line(float x,float width){
 	float soft=min(0.12,fwidth(x)*0.6);
 	return 1.0-smoothstep(width-soft,width+soft,abs(x));
@@ -69,4 +83,19 @@ void fragment(){
 	ALBEDO=color;
 	ROUGHNESS=0.84-stripe*0.21;
 	if(!tour && (route==3 || route==4 || route==7)) ROUGHNESS-=.14+.09*stone.r;
+	// Reuse the existing asphalt samples, including on the low preset.
+	float patch_m=mod(metres,200.);
+	vec2 hole=vec2((local.x+4.54)*1.85,(patch_m-62.)*.94);
+	float pit=1.-smoothstep(.06,1.,dot(hole,hole)+.12*(grit-.6));
+	float bump=1.-smoothstep(.05,.75,abs(patch_m-146.));
+	ALBEDO*=1.-.45*pit+.13*bump;
+	float shoulder=smoothstep(tour && UV2.x>.5?5.55:7.1,tour && UV2.x>.5?5.85:7.4,x);
+	if(!tour && (route==1 || route==2)){
+		ALBEDO=mix(ALBEDO,vec3(.19,.29,.075)*grit,shoulder);
+	}
+	if(tour || route==2 || route==3 || route==4){
+		float wet=1.-smoothstep(12.,20.,abs(patch_m-104.)+2.*(grit-.6));
+		ALBEDO*=1.-.39*wet;
+		ROUGHNESS=mix(ROUGHNESS,.18+.09*stone.g,wet);
+	}
 }

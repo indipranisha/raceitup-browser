@@ -9,7 +9,8 @@ const S = preload("shapes.gd")
 const TYPES = ["Hatchback","SUV","Truck","Sedan","Minivan","Race car GT","Formula 1","Sedan · Renault Scala","SUV · Creta II"]
 const PARTS = ["Body","Left front door","Right front door","Left rear door","Right rear door","Left front fender","Right front fender","Left rear fender","Right rear fender","Front bumper","Rear bumper","Bonnet","Roof","Tailgate"]
 const OPEN_WHEEL_PARTS=["Body","Left front pod","Right front pod","Left rear pod","Right rear pod","Left nose","Right nose","Left rear fin","Right rear fin","Front wing","Rear diffuser","Nose","Air intake","Rear wing"]
-const HORNS = ["Beep","Double","Trumpet","Squeak","Little bus"]
+const CRETA_SIGNATURE=3
+const HORNS = ["Compact","Double tap","Touring","Creta Signature","Coach"]
 const PALETTE = ["#ec1715","#ff6533","#ffa320","#ffd53b","#fff58b","#c4f632","#57d85d","#0cb98a","#11d9d8","#20aff9","#3571ff","#3045be","#6827d2","#b65dff","#fc72db","#ff3178","#7f2549","#815b48","#eaa570","#fffffc","#b3d3ed","#60768c","#23344f","#131921"]
 const ICONS = ["★","♥","✿","☀","⚡","☁","☂","☻","♪","✈","♦","♣","▲","●","◆","✦","✪","✸","⚑","✚","01","02","03","04","05","06","07","08","09","10","11","12"]
 const BLACK = "#121a27"
@@ -32,7 +33,7 @@ var tyre_scale = 1.0
 var hood = 1.0
 
 static func design(i=0):
-	return {"stripes":i in [0,5],"model":i,"body":PALETTE[[0,9,3,15,7,4,8,20,11][i]],"parts":{},"glass":"#243b54","tint":2,"finish":0,"tyre":1,"horn":i%HORNS.size(),"name":"","brand":"RACE IT UP","logo":"","vinyl":{"Left front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}],"Right front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}]} if i==0 else {}}
+	return {"stripes":i in [0,5],"model":i,"body":PALETTE[[0,9,3,15,7,4,8,20,11][i]],"parts":{},"glass":"#243b54","tint":2,"finish":0,"tyre":1,"horn":CRETA_SIGNATURE if i==8 else i%HORNS.size(),"name":"","brand":"RACE IT UP","logo":"","vinyl":{"Left front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}],"Right front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}]} if i==0 else {}}
 
 func wheel(side,z,cheap):
 	var pivot = Node3D.new()
@@ -40,7 +41,7 @@ func wheel(side,z,cheap):
 	pivot.position = Vector3(side*(Spec.WIDTH[model]-(.147 if model>=5 else .18)),radius,z)
 	var spin = Node3D.new()
 	pivot.add_child(spin)
-	wheels.append([pivot,spin,z<0,0.0,0.0])
+	wheels.append([pivot,spin,z<0])
 	if not cheap:
 		var forged=load("res://assets/coachwork/wheel%d.glb"%([0,1,2,3,4,3,2,3,1][model])).instantiate()
 		spin.add_child(forged)
@@ -149,7 +150,7 @@ func fit_exhaust(side):
 	# Locate the mouth of each outlet in body space. Formula uses one central tip.
 	var x=[.54,.607,.67,.59,.63,.602,0.,.602,.602][model]*side
 	var y=[.216,.275,.35,.21,.251,.195,.203,.23,.265][model]+rest_height
-	var z=[2.02,2.266,2.631,2.31,2.539,2.349,2.539,2.271,2.21][model]
+	var z=[2.02,2.266,2.631,2.31,2.539,2.349,2.539,2.225,2.164][model]
 	var tip=Vector3(x,y,z)
 	var radius=.066 if model in [5,6] else .051
 	var rot=Vector3(PI/2,0,0)
@@ -284,14 +285,13 @@ func stamp(tile,mark,limit=230):
 	if mark.get("flip",false): n.scale.x=-1
 	tile.add_child(n)
 
-func suspension(dt,pitch,bank):
-	var step=minf(dt,0.033)
-	for w in wheels:
-		var pivot=w[0]
-		var displacement=clampf(bank*pivot.position.x+pitch*pivot.position.z,-0.055,0.055)
-		w[3]+=((displacement-w[4])*285.0-24*w[3])*step
-		w[4]+=w[3]*step
-		pivot.position.y=radius+w[4]
+func suspension(physics,motion):
+	# Cancel body tilt at each hub so a compressed outside tyre stays grounded.
+	for i in wheels.size():
+		var w=physics.wheels[i]
+		var pivot=wheels[i][0]
+		pivot.position.y=radius+(w.bump-w.compression)*motion
+		if w.z<0.: pivot.rotation.y=-w.angle
 
 static func texture(data):
 	var image = Image.new()

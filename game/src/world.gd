@@ -1,4 +1,5 @@
 extends Node3D
+const Handling=preload("handling.gd")
 const S = preload("shapes.gd")
 const Car = preload("car.gd")
 const GREEN = "#42ad79"
@@ -14,10 +15,12 @@ var scenery = preload("landscape.gd").new()
 var quality = preload("graphics.gd").new()
 var blur = ColorRect.new()
 var sky_tick = -1
+var sparks
 var trim_lights = []
 var studio_lights=[]
 var motion = 0.0
 var bank = 0.0
+var dent_revision=-1
 var pitch = 0.0
 var turn = 0.0
 var routes
@@ -147,6 +150,7 @@ func reset():
 	studio_lights.clear()
 	pitch=0.0
 	bank=0.0
+	dent_revision=-1
 	zoom=0.0
 	turn=0.0
 	quality.reset_sample()
@@ -200,6 +204,7 @@ func display_car(d,selected=-1):
 	stage.add_child(car)
 	car.selected=selected
 	car.build(d)
+	car.lacquer.set_shader_parameter("showroom",not race)
 	car.rotation.y = spin
 
 func garage(d):
@@ -246,7 +251,7 @@ func showroom(edit,roof=false):
 func curve(s):
 	return Car.Spec.curve(s,map)
 func ground(s):
-	return sin(s/48.0)*[0.24,1.6,2.9,0.52,3.4,0,1.65,1.23][map]
+	return sin(s/48.0)*Handling.ELEVATION[map]
 func point(s):
 	return Vector3(curve(s),ground(s),-s)
 func road_at(s):
@@ -300,6 +305,8 @@ func driving(d,run,viewport,progress=Callable()):
 	map = run.route
 	reset()
 	display_car(d)
+	sparks=preload("sparks.gd").new()
+	stage.add_child(sparks)
 	if run.tour:
 		tour_view=preload("tour_view.gd").new()
 		tour_view.build(self,run)
@@ -357,13 +364,15 @@ func draw_race(r,view,dt):
 	var lateral=lerpf(r.prev_x,r.x,fraction)
 	var tangent_now=Vector3.FORWARD if r.tour else tangent(last)
 	lighting(r.world/60.0)
-	var origin_point=Vector3(lateral,0,0)
+	var physics=r.chassis
+	var origin_point=Vector3(lateral,lateral*physics.camber,0)
 	if r.tour:
 		var tour=r.tour
 		tour_view.draw(r,quality.tier)
 		var spot=tour.before.lerp(tour.pos,fraction)
 		var heading=Tour.facing(lerp_angle(tour.old_yaw,tour.yaw,fraction))
-		origin_point=Tour.point(spot)+Vector3.UP*.14
+		var offset=spot.length()-Tour.lane(spot)
+		origin_point=Tour.point(spot)+Vector3.UP*(.14+(.009*offset if absf(offset)<8.15 else 0.))
 		tangent_now=(Tour.point(spot+heading)-Tour.point(spot-heading)).normalized()
 		for i in others.size():
 			var t=r.traffic[i]
@@ -372,11 +381,14 @@ func draw_race(r,view,dt):
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
 			var point_now=t.before.lerp(t.pos,fraction)
-			n.position=Tour.point(point_now)+Vector3.UP*.15
-			n.look_at(Tour.point(point_now+Tour.facing(t.orbit)*signf(t.v))+Vector3.UP*.15)
-			if n.near_wheels(t.pos.distance_to(spot),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.v)*dt,0)
+			n.position=Tour.point(point_now)+Vector3.UP*(.15+.009*(point_now.length()-Tour.R))
+			n.look_at(n.position+Tour.point(point_now+Tour.facing(t.orbit)*signf(t.v))-Tour.point(point_now))
+			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
+			if n.near_wheels(t.pos.distance_to(spot),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,0)
 			n.lights(r.lamps or r.world<2700 or r.world>=20700,false)
 	else:
+		scenery.road.set_shader_parameter("travel",fposmod(last,200.))
+		scenery.road.set_shader_parameter("phase",Vector2(fposmod(last/58.,TAU),fposmod(last/103.,TAU)))
 		var idx=floori(last/20.0)
 		var origin=point(last)
 		load_sections(idx)
@@ -397,26 +409,41 @@ func draw_race(r,view,dt):
 		for i in others.size():
 			var t = r.traffic[i]
 			var n = others[i]
-			n.visible = absf(t.d)<152 and (r.opts.mirror or t.d > -20)
+			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
+			n.visible = absf(offset)<152 and (r.opts.mirror or offset > -20)
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
-			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
-			n.position = road_at(last+offset)+Vector3(lerpf(t.get("old_x",t.x),t.x,fraction),0.018,0)
+			var lane_x=lerpf(t.get("old_x",t.x),t.x,fraction)
+			var slope=Handling.crossfall(last+offset,map)
+			n.position = road_at(last+offset)+Vector3(lane_x,.018+lane_x*slope,0)
 			n.look_at(n.position+tangent(last+offset)*(1 if t.v>=0 else -1))
+			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
+			n.rotate_object_local(Vector3.BACK,slope*signf(t.v))
 			if n.near_wheels(absf(offset),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,clampf((t.x-t.get("old_x",t.x))*20,-1,1)*signf(t.v))
 			n.lights(r.lamps or r.world<2700 or r.world>=20700,absf(t.get("velocity",t.v))<absf(t.v)*0.8,r.indicator(t))
 	var ease=1.0-exp(-dt*14)
 	turn=lerpf(turn,r.direction,ease)
-	var accel=clampf((r.base-r.previous_base)*60.0,-52,28) if not r.recovery else 0.0
-	pitch=lerpf(pitch,accel*0.00036,1-exp(-dt*5))
-	bank=lerpf(bank,turn*0.025,ease)
-	car.position=origin_point+Vector3.UP*.013
+	var movement=.4 if r.opts.reduced else 1.
+	pitch=physics.pitch*movement
+	bank=physics.camber+physics.roll*movement
+	car.position=origin_point+Vector3.UP*(.013+physics.heave*movement)
 	car.look_at(car.position+tangent_now)
-	if not r.tour: car.rotate_object_local(Vector3.UP,-r.direction*Car.Spec.STEER_YAW)
-	car.rotate_object_local(Vector3.BACK,-bank)
+	var heading_offset=physics.yaw+(0. if r.tour else r.direction*Car.Spec.STEER_YAW)
+	car.rotate_object_local(Vector3.UP,-heading_offset)
+	car.rotate_object_local(Vector3.BACK,bank)
 	car.rotate_object_local(Vector3.RIGHT,pitch)
-	car.roll(dz,r.steer)
-	car.suspension(dt,pitch,bank)
+	if dent_revision!=physics.revision:
+		dent_revision=physics.revision
+		var damaged=r.health<100
+		car.lacquer.set_shader_parameter("damaged",damaged)
+		car.lacquer.set_shader_parameter("dents",physics.dents)
+		if car.model!=4:
+			var bonnet=hood.get_child(0).material_override
+			bonnet.set_shader_parameter("damaged",damaged)
+			bonnet.set_shader_parameter("dents",physics.dents)
+	sparks.draw_contact(r,car.transform,quality.tier)
+	car.roll(dz*(1.+physics.spin),r.steer)
+	if physics.sampled: car.suspension(physics,movement)
 	car.lights(r.lamps,r.braking,0,r.speed<0)
 	for item in car.get_children():
 		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = view==0
@@ -431,7 +458,8 @@ func draw_race(r,view,dt):
 		# same chord as the asphalt so the stripe sits flush on bends.
 		var a=point(r.finish_m-10)
 		var b=point(r.finish_m+10)
-		finish.transform=Transform3D(Basis(Vector3.RIGHT,Vector3.UP,(a-b)/20.0),(a+b)*.5-point(last))
+		var cross_axis=Vector3(1.,Handling.crossfall(r.finish_m,map),0.)
+		finish.transform=Transform3D(Basis(cross_axis,Vector3.UP,(a-b)/20.0),(a+b)*.5-point(last))
 	var eye=origin_point
 	motion=clampf(absf(r.speed)/90.0,0,1)
 	blur.visible=dt>0 and quality.tier>1 and not r.opts.reduced and r.opts.blur and motion>0.16 and not r.recovery and not r.start

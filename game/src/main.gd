@@ -285,6 +285,7 @@ func start():
 func make_hud():
 	screen("race",pause)
 	dash = Dash.new()
+	dash.road=run
 	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(dash)
 	dash.driver = data.cars[active_slot].name
@@ -510,6 +511,8 @@ func update_hud(dt):
 		pads[key].modulate=Color("#b9edff") if down(key,PAD_KEYS[key][0],PAD_KEYS[key][1]) else Color.WHITE
 		if keyboard_drive and not fingers and not touch:
 			pads[key].modulate.a=.09 if r.speed!=0 else .45
+	dash.health=r.health
+	dash.recent_loss=r.damage_amount if r.health>0 and not r.opts.reduced and r.elapsed-r.damage_tick<60 else 0
 	dash.speed=r.speed
 	dash.charge=r.fuel/6000.0
 	dash.power=r.boost_power

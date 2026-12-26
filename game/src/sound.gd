@@ -43,7 +43,16 @@ var blend=3.0
 var seed_audio = RandomNumberGenerator.new()
 
 # Keep only paths in script constants so shutdown can release every clip.
+const HORNS=["horn","pair","touring","creta","coach"]
+const BEDS=["surf","meadow","woods","town","snow","candy","park"]
 const DRIVING={
+	"candy":"res://assets/driving/candy.wav",
+	"park":"res://assets/driving/park.wav",
+	"pair":"res://assets/driving/pair.wav",
+	"touring":"res://assets/driving/touring.wav",
+	"creta":"res://assets/driving/creta.wav",
+	"coach":"res://assets/driving/coach.wav",
+	"scrape":"res://assets/driving/scrape.wav",
 	"horn":"res://assets/driving/horn.wav",
 	"shift":"res://assets/driving/shift.wav",
 	"stripe":"res://assets/driving/stripe.wav",
@@ -149,7 +158,7 @@ func drain():
 func play(kind,pitch,db,music=false):
 	# Timer callbacks and shuffle animations can outlive the close request.
 	if closing: return
-	if prefs.mute and not kind in ["motor","wind","skid","reverse","surf","meadow","woods","town","snow"]: return
+	if prefs.mute and kind not in BEDS and kind not in ["motor","wind","skid","reverse"]: return
 	var clip=sample(kind)
 	var gain=db+linear_to_db(maxf(0.0001,(prefs.music if music else prefs.sound)/100.0))
 	if server:
@@ -184,7 +193,8 @@ func setup(options,bag):
 	old_mute=not prefs.mute
 	queue = bag
 	seed_audio.seed = 121
-	for kind in ["0","1","2","3","4","lead0","lead1","lead2","lead3","lead4","bass","chop","kick","snare","hat","clap","horn","shift","stripe","tire","hit","tap","surf","meadow","woods","town","snow","shuffle"]: sample(kind)
+	for kind in ["0","1","2","3","4","lead0","lead1","lead2","lead3","lead4","bass","chop","kick","snare","hat","clap","hit","tap","surf","meadow","woods","town","snow","shuffle"]: sample(kind)
+	for kind in DRIVING: sample(kind)
 	backing=play("reverse",1,-80)
 	load_motor=play("motor",1.1,-80)
 	ambience=play("surf",1,-80)
@@ -275,12 +285,7 @@ func note(track_id,beat_id,gain):
 		play("chop",root_pitch*2,-19+db,true)
 
 func horn(id):
-	var pitch=[1.,1.12,.81,1.46,.68][id]
-	play("horn",pitch,-11)
-	if id in [0,2,4]: play("horn",pitch*1.189,-16)
-	if id==1:
-		await get_tree().create_timer(0.18).timeout
-		play("horn",1.14,-12)
+	play(HORNS[id],1.,-10)
 
 func fx(event,gear=0):
 	match event:
@@ -294,6 +299,8 @@ func fx(event,gear=0):
 		"shuffle": play("shuffle",seed_audio.randf_range(0.94,1.09),-12)
 		"stamp": play("1",2.75,-12)
 		"level": play("3",3.0,-11)
+		"scrape": play("scrape",seed_audio.randf_range(.92,1.08),-13)
+		"bump": play("hit",1.3,-15)
 		"hit": play("hit",0.95,-6)
 		"go","finish": play("0",3.0,-8)
 		"tick": play("2",1.5,-10)
@@ -313,8 +320,8 @@ func drive(r):
 	if not r:
 		skid.volume_db=-80
 		return
-	var region=r.tour.BIOMES[r.tour.region] if r.tour else [0,1,2,3,4,0,1,3][r.route]
-	var bed=bank[["surf","meadow","woods","town","snow"][region]]
+	var region=r.tour.BIOMES[r.tour.region] if r.tour else [0,1,2,3,4,0,5,6][r.route]
+	var bed=bank[BEDS[region]]
 	if ambience.stream!=bed:
 		ambience.stream=bed
 		ambience.play()
@@ -329,7 +336,7 @@ func drive(r):
 	engine.volume_db-=clutch*4.
 	brake_noise.pitch_scale=.62+absf(r.speed)*.009
 	skid.volume_db=move_toward(skid.volume_db,-80.0,get_process_delta_time()*210) if db> -70 else -80
-	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85][region]+absf(r.speed)*0.005
+	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85,0.59,0.77][region]+absf(r.speed)*0.005
 	engine.pitch_scale = 1.65 if r.speed<0 else [0.92,0.78,0.71,0.89,0.65,1.35,1.86,.95,.84][vehicle]+revs*2.08
 	if r.speed>0.6*r.CAPS[r.level] and (r.braking or abs(r.steer)>0.8):
 		skid.volume_db = db-(31 if r.braking else 24)

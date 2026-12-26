@@ -6,6 +6,7 @@ func _initialize():
 	for category in (["vehicles"] if "--cars" in OS.get_cmdline_user_args() else ["roadside","vehicles"]):
 		var folder=src+("coachwork" if category=="vehicles" else category)+"/"
 		for file in DirAccess.get_files_at(folder):
+			if "--road-only" in OS.get_cmdline_user_args() and file not in ["creta.glb","scala.glb"]: continue
 			if file.get_extension() not in ["gltf","glb"]: continue
 			var doc=GLTFDocument.new()
 			var state=GLTFState.new()

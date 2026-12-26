@@ -116,7 +116,7 @@ func valid_car(d):
 	if not d is Dictionary: return false
 	if not d.has("stripes"): d.stripes=false
 	if not d.has_all(Car.design().keys()) or not d.parts is Dictionary or not d.vinyl is Dictionary: return false
-	var bounds={"model":Car.TYPES.size()-1,"tyre":2,"tint":3,"horn":4,"finish":2}
+	var bounds={"model":Car.TYPES.size()-1,"tyre":2,"tint":3,"horn":Car.HORNS.size()-1,"finish":2}
 	for k in bounds:
 		if not index_ok(d[k],bounds[k]): return false
 	for k in ["brand","name","body","glass","logo"]:

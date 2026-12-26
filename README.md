@@ -4,9 +4,16 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-This edition uses the courses, physics and artwork from [RaceItUp 0.8.4](https://github.com/indipranisha/RaceItUp/tree/v0.8.4).
+This edition uses the courses, physics and artwork from [RaceItUp 0.8.6](https://github.com/indipranisha/RaceItUp/tree/v0.8.6).
 
-Choose **Drive → Car World → Play** for the tyre arch, pit garages and moving coaster. Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town and Snowcap Pass have new scenery, lighting and road surfaces. Candy Circuit stays sixth and World Tour remains separate. Returning players keep their stamps and unlocked levels. There are now seven stamps per level.
+Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
+
+### What's new since 0.8.4
+
+- Each car has its own steering, weight and suspension. Hills and banked curves affect handling. Watch for potholes and kerbs, and brake earlier on wet roads. Sand, grass and gravel change the grip at the road edges.
+- The live map above the steering buttons shows traffic direction and the approaching finish. In World Tour it shows loops, stars and the next gate.
+- Scrapes slow you down and can leave dents. Watch the health bar below the distance counter. At zero health the car stops for repairs, then gets five seconds of protection after the restart countdown.
+- Inspect the rebuilt Creta II and Renault Scala in **My car**. Try the five horn sounds, including Creta Signature, and listen for new ambient sounds in Candy Circuit and Car World.
 
 At Full speed, levels 1–5 reach 90, 120, 150, 180 and 210 km/h. Full Nitrox adds up to 60 km/h, with a peak of 270 km/h. Hold Shift and W or press Go and the lightning bolt together. Both dashboard and cockpit gauges read up to 300 km/h.
 
@@ -38,6 +45,6 @@ The GitHub Actions browser workflow produces a downloadable `raceitup-browser-ru
 
 Use a current hardware-accelerated browser with WebAssembly and WebGL 2. Start with Low graphics on ordinary laptops and phones. Landscape orientation gives touch controls more room. The 30 fps at 720p performance target and 400–800 MB memory estimate require validation on physical low-end devices. Desktop Chromium and mobile viewport emulation do not establish physical phone performance or Safari compatibility.
 
-The optimized pack is approximately 14 MiB plus a 42 MiB uncompressed engine. Together they transfer approximately 20 MiB with gzip. Hosting without compression transfers approximately 56 MiB. See the generated manifest for exact sizes.
+The optimized pack is approximately 17 MiB plus a 42 MiB uncompressed engine. Together they transfer approximately 23 MiB with gzip or 59 MiB without compression. See the generated manifest for exact sizes.
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.

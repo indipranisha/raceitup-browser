@@ -70,6 +70,7 @@ func ribbon(st,p,q,across_p,across_q,width,v,span):
 	for j in [0,2,1,0,3,2]:
 		st.set_normal(Vector3.UP)
 		st.set_uv(uv[j])
+		st.set_uv2(Vector2(1. if width<7. else 0.,0.))
 		st.add_vertex(points[j])
 
 func sector(world,id):
@@ -151,7 +152,7 @@ func sector(world,id):
 		S.batch(link)
 	for n in 26:
 		var d=Tour.INNER+6+n*4.65
-		ribbon(asphalt,Tour.point(arm*d)+Vector3.UP*.028,Tour.point(arm*(d+4.65))+Vector3.UP*.028,across,across,6.1,n*4.65,4.65)
+		ribbon(asphalt,Tour.point(arm*d)+Vector3.UP*.028,Tour.point(arm*(d+4.65))+Vector3.UP*.028,across,across,6.1,Tour.R-d,-4.65)
 	terrain.generate_normals()
 	S.add(base,terrain.commit(),Vector3.ZERO,ground).set_meta("keep",true)
 	S.add(base,asphalt.commit(),Vector3.UP*.08,road)

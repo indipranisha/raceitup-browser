@@ -12,8 +12,12 @@ func check(value,label):
 		printerr("FAIL ",label)
 
 func snap(label):
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
+	for frame in 2:
+		if RenderingServer.render_loop_enabled:
+			await RenderingServer.frame_post_draw
+		else:
+			await process_frame
+			RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png("user://"+label+".png")
 
 func playing_shuffle():
@@ -47,7 +51,9 @@ func exercise():
 	game.random_roam()
 	check(playing_shuffle(),"shuffle starts a card sound")
 	var roll=game.shuffle
-	while not roll.started: await process_frame
+	while not roll.started:
+		await process_frame
+		if not RenderingServer.render_loop_enabled: RenderingServer.force_draw(false)
 	await create_timer(1.25).timeout
 	await snap("cards")
 	var previous=roll.changes
@@ -68,6 +74,7 @@ func exercise():
 	await snap("random")
 	check(game.sound.backend=="FMOD" and game.sound.engine.playing,"FMOD engine active")
 	print("Mixer ",game.sound.backend)
+	check(game.dash.health==100 and game.dash.visible,"Random Free Roam starts at full health")
 	check(game.hud.score.text=="0 pts" and game.hud.mirror.visible,"live HUD starts at zero with mirror")
 	game.drive_view=1
 	game.send_key(KEY_M,true)
@@ -116,12 +123,14 @@ func exercise():
 	for tick in 64:
 		await physics_frame
 		if r.recovery: break
-	check(r.stats.hits==1 and r.recovery>0 and game.drive_view==2,"bonnet crash fires")
+	check(r.health==0 and r.stats.hits==1 and r.recovery>0 and game.drive_view==2,"bonnet crash fires")
 	print("BONNET hits=",r.stats.hits," d=",rival.d," recovery=",r.recovery)
 	await snap("bonnet-hit")
+	check(game.dash.health==0 and game.dash.visible,"Free Roam bonnet displays zero health")
 	await create_timer(4.25).timeout
-	check(r.shield>0 and not r.recovery and r.speed>0 and not r.boost,"respawn and shield")
+	check(r.health==100 and r.shield>0 and not r.recovery and r.speed>0 and not r.boost,"respawn and shield")
 	await snap("protected")
+	check(game.dash.health==100 and game.dash.visible,"HUD restored after recovery")
 	print("DRIVE SMOKE failures=",failures)
 	if failures: quit(1)
 	else: game.shutdown()

@@ -16,6 +16,9 @@ func _initialize():
 	exercise.call_deferred()
 
 func exercise():
+	# Hosted software renderers still step the whole drive and check the
+	# same 56 images. Render the first and last tick of each camera change.
+	var sample_frames="--sample-frames" in OS.get_cmdline_user_args()
 	var world=World.new()
 	root.size=Vector2i(960,540)
 	root.add_child(world)
@@ -45,7 +48,8 @@ func exercise():
 					world.draw_race(r,view,1./60)
 					# Draw explicitly so an occluded test window cannot stall the suite.
 					await process_frame
-					RenderingServer.force_draw()
+					if not sample_frames or tick==0 or tick==8:
+						RenderingServer.force_draw()
 				check(world.cockpit.visible==(view==1) and world.hood.visible==(view==2),name+" camera layers")
 				var frame=root.get_texture().get_image()
 				check(frame!=null and not frame.is_empty(),name+" frame")

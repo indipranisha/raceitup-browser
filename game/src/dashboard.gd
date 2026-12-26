@@ -8,8 +8,16 @@ const Run=preload("run.gd")
 const CLUSTER=preload("res://assets/cluster.png")
 const FONT=preload("res://assets/russo.ttf")
 var speed=0.0
+var health=100
+var recent_loss=0
 var charge=1.0
 var power=0.0
+var backing=StyleBoxFlat.new()
+
+func _init():
+	backing.bg_color=Color("#0b203cf0")
+	backing.set_corner_radius_all(14)
+
 func instruments():
 	if view!=1:
 		draw_texture_rect(CLUSTER,Rect2(484,589,312,120),false)
@@ -35,23 +43,136 @@ func instruments():
 		if amount>0:
 			draw_rect(Rect2(pos,Vector2(8.3*amount,11)),Color("#28edcd").lerp(Color("#76dcff"),k/15.0))
 
-func _draw():
-	instruments()
+func health_meter():
+	var colour=Color("#56f3b7") if health>55 else (Color("#ffca58") if health>25 else Color("#ff7464"))
+	draw_style_box(backing,Rect2(24,110,322,43))
+	# Keep the percentage readable independently of the bar colour.
+	var p=Vector2(49,130)
+	draw_circle(p+Vector2(-5,-3),6.7,colour)
+	draw_circle(p+Vector2(5,-3),6.7,colour)
+	draw_colored_polygon([p+Vector2(-11,0),p+Vector2(11,0),p+Vector2(0,12)],colour)
+	# A three-point scrape removes only a few pixels from the bar.
+	# Show the loss briefly while the right side always reads remaining health.
+	if recent_loss:
+		draw_string(FONT,Vector2(68,138),"-%d%%"%recent_loss,0,-1,19,Color("#ffb390"))
+	else:
+		draw_string(FONT,Vector2(67,138),"Health",0,-1,17,Color.WHITE)
+	for i in 10:
+		var pos=Vector2(134+i*13,125)
+		draw_rect(Rect2(pos,Vector2(11,13)),Color("#314661"))
+		var fill=clampf(health*.1-i,0.,1.)
+		if recent_loss:
+			draw_rect(Rect2(pos,Vector2(11*clampf((health+recent_loss)*.1-i,0.,1.),13)),Color("#ff9881"))
+		if fill>0: draw_rect(Rect2(pos,Vector2(11*fill,13)),colour)
+	draw_string(FONT,Vector2(267,138),str(health)+"%",HORIZONTAL_ALIGNMENT_RIGHT,63,19,colour)
+
+# The road in every circuit is a moving section of the same centreline used
+# by the 3D renderer. Keep the approach visible when backing up as well.
+const MAP_CENTRE=Vector2(117,448) # Clear the larger web steering pads.
+const SCALE_Y=.70
+var road
+var route_line=PackedVector2Array()
+var map_origin=0.
+
+func map_point(ahead,lane=0.):
+	var bend=Run.Spec.curve(road.distance+ahead,road.route)-map_origin
+	return MAP_CENTRE+Vector2(bend*1.46+lane*2.48,31.-ahead*SCALE_Y)
+
+func marker(at,rotation,shade):
+	var points=PackedVector2Array()
+	for v in [Vector2(0,-12),Vector2(8,9),Vector2(0,5),Vector2(-8,9)]:
+		points.append(at+v.rotated(rotation))
+	draw_colored_polygon(points,shade)
+	points.push_back(points[0])
+	draw_polyline(points,Color.WHITE,1.8,true)
+
+func route_map():
+	var c=MAP_CENTRE
+	draw_circle(c,90,Color("#03152ace"),true,-1,true)
+	draw_arc(c,88,0,TAU,80,Color("#91c9dfb0"),2,true)
+	for a in 16:
+		var d=Vector2.from_angle(a*TAU/16)
+		draw_line(c+d*85,c+d*(79 if a%4==0 else 82),Color("#96bbd399"),1.5,true)
 	if tour:
-		var mid=Vector2(103,464)
-		draw_circle(mid,71,Color("#112747cc"))
 		for radius in [tour.R,tour.INNER]:
-			draw_arc(mid,radius*.133,0,TAU,72,Color("#a2d8e7"),3,true)
+			draw_arc(c,radius*.157,0,TAU,72,Color("#8ac3d9"),5,true)
 		for i in 10:
 			var d=tour.radial((i+.5)*tour.STEP)
-			draw_line(mid+d*38,mid+d*56,Color("#a2d8e7"),2,true)
-			draw_circle(mid+tour.radial(i*tour.STEP)*56,3,Color("#5cffb1") if tour.seen.has(i) else Color.WHITE)
+			draw_line(c+d*45,c+d*66,Color("#8ac3d9"),4,true)
+			draw_circle(c+tour.radial(i*tour.STEP)*66,3,Color("#5cffb1") if tour.seen.has(i) else Color.WHITE)
 		for i in tour.stars.size():
-			if not tour.found.has(i): draw_circle(mid+tour.stars[i]*.133,2.1,Color.GOLD)
-		draw_circle(mid+tour.gate(tour.next_gate)*.133,4,Color("#06eeff"))
-		var p=mid+tour.pos*.133
-		var n=tour.facing(tour.yaw)
-		draw_colored_polygon([p+n*10,p-n*6+n.orthogonal()*7,p-n*6-n.orthogonal()*7],Color("#ff5854"))
+			if not tour.found.has(i): draw_circle(c+tour.stars[i]*.157,2.2,Color.GOLD)
+		draw_circle(c+tour.gate(tour.next_gate)*.157,5,Color("#06eeff"))
+		marker(c+tour.pos*.157,-tour.yaw,Color("#ff643b"))
+		return
+	if not road: return
+	map_origin=Run.Spec.curve(road.distance,road.route)
+	route_line.clear()
+	# Clip both ends continuously so the road doesn't jump by a full
+	# sample when the bend changes. Leave room for both shoulders.
+	var last=map_point(-72.)
+	for j in range(-8,21):
+		var point=map_point(j*8.)
+		var inside=point.distance_squared_to(c)<=72.*72.
+		if inside!=(last.distance_squared_to(c)<=72.*72.):
+			var t=Geometry2D.segment_intersects_circle(last,point,c,72.)
+			if t>0. and t<1.: route_line.append(last.lerp(point,t))
+		if inside: route_line.append(point)
+		last=point
+	draw_polyline(route_line,Color("#87c1db"),37,true)
+	draw_polyline(route_line,Color("#26435c"),33,true)
+	draw_polyline(route_line,Color("#97aec7"),1.4,true)
+	for i in range(-5,15):
+		var ahead=i*10.-fposmod(road.distance,10.)
+		for lane in [-3.5,3.5]:
+			var p=map_point(ahead,lane)
+			if p.distance_squared_to(c)<63.*63.:
+				draw_line(p,map_point(ahead+4,lane),Color("#becfdb99"),1.2,true)
+	if not road.roam:
+		var gap=road.finish_m-road.distance
+		if gap<142.:
+			var flag=map_point(gap)
+			if flag.distance_squared_to(c)<63.*63.:
+				for j in 8:
+					for k in 2:
+						draw_rect(Rect2(flag+Vector2(j*4-16,k*4-4),Vector2(4,4)),Color.WHITE if (j+k)%2 else Color("#081327"))
+	for t in road.traffic:
+		if t.d < -56. or t.d>144.: continue
+		var p=map_point(t.d,t.x)
+		if p.distance_squared_to(c)>69.*69.: continue
+		draw_circle(p,5,Color("#04142a"),true,-1,true)
+		draw_circle(p,3.6,Color("#ff9a48") if t.v<0 else Color("#fffbe3"),true,-1,true)
+	var at=map_point(0,road.x)
+	var heading=(map_point(3,road.x)-at).angle()+PI/2+road.direction*.25
+	marker(at,heading,Color("#00cffa"))
+
+# The body contact is behind the eye in the three forward-facing views.
+# Continue a few fragments into the edge of the driver's field of view.
+func peripheral_sparks():
+	if view==0 or not road or road.shield: return
+	var age=road.elapsed-road.scrape_tick
+	if age<0 or age>=road.SPARK_TICKS: return
+	var steady=road.opts.reduced
+	var intensity=1.-smoothstep(9.,float(road.SPARK_TICKS),float(age))
+	for side in [-1,1]:
+		if road.scrape_point.x*side<0: continue
+		var start=Vector2(0 if side<0 else 1280,330 if side<0 else 370)
+		for i in (10 if steady else 17):
+			var t=fposmod(i*.618+(0. if steady else road.elapsed*.056),1.)
+			var angle=sin(i*37.3)*.89-.15
+			var dir=Vector2(-side*cos(angle),sin(angle))
+			var end=start+dir*(6.+t*(88. if steady else 155.))+Vector2(0,36.*t*t)
+			var tail=end-dir*(9.+15.*fposmod(i*.47,1.))
+			var fade=intensity*(1.-t)
+			draw_line(tail,end,Color(1.,.28,.02,fade*.42),6.,true)
+			draw_line(tail,end,Color(1.,.66,.12,fade),2.6,true)
+			draw_line(tail.lerp(end,.38),end,Color(1.,.99,.81,fade),1.3,true)
+
+func _draw():
+	peripheral_sparks()
+	health_meter()
+	instruments()
+	route_map()
 	if return_arrow:
 		draw_colored_polygon(PackedVector2Array([Vector2(552,238),Vector2(590,204),Vector2(590,225),Vector2(640,225),Vector2(640,251),Vector2(590,251),Vector2(590,272)]),Color.GOLD)
 	if view==1 and driver:
