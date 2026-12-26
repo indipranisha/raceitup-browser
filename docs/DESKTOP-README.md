@@ -79,7 +79,7 @@ Open **Settings → About** and select [raceitup.prateekdubey.in](https://raceit
 ## Highlights from 0.5.0
 
 - Open the trophy on Home to switch between **Personal bests** and **Last drive**. Finish, split and boost times now show hundredths of a second.
-- **My car → Car → Turn tyres** previews both steering limits. In **Badge**, pick a built-in design or generate four offline options. **Saved art** in Badge and Vinyl reuses a picture from another car without the original file.
+- **My car → Car → Turn tyres** previews both steering limits. Choose **Vinyl → Saved art** to reuse a picture from another car without the original file.
 - Landmarks change order on later laps and stay in place when reversing. Traffic leaves wider passing gaps and gives extra room near crests. Other cars have rotating wheels. The dashboard and trim vary by body style.
 - Save writes are checked before rotation. If an interrupted update leaves a complete temporary profile in place of the primary, the game can recover it.
 
@@ -190,7 +190,7 @@ In 0.8.2, the five level caps are 61.25, 78.75, 96.25, 113.75 and 131.25 km/h. N
 - The trophy opens local records. Campaign records require a finish. Exit Free Roam through the pause menu to save its statistics. Compare similar runs by route, tier, lap distance and driving assistance. Existing timed records stay separate and previous stamps carry over.
 - **My car** lists nine local vehicles by body style. Drag or press Left and Right to rotate. Click a part or choose one in Paint. In Vinyl, pick a panel and add up to two layers. Use Done and confirm to save. Use the sound icon to mute or Settings for separate music and effects levels.
 
-![Offline badge generation and custom paint](badge-studio.png)
+![The Vinyl picker with a lightning bolt on the front door](garage-vinyl.png)
 
 ## Graphics and responsiveness
 
@@ -218,8 +218,8 @@ Every player vehicle and traffic car displays the supplied Progressive Prateek l
 
 ### Editing and assists
 
-- Open **My car → Badge** to set a team name, add initials, design an offline team badge, or select a picture. Saved team names and badges appear on the sides of the car. Upload supports PNG, JPEG and WebP up to 5 MiB and 4096 pixels per side. Full restores the original crop. Zoom and directional controls move the crop. Toggle background removes colours close to the top-left pixel. Use confirms a local copy up to 384 pixels per side.
-- Choose **Vinyl** to edit two layers per panel. The minibus has a short nose and shows a sill in Bonnet view. Use Move to roof to relocate a bonnet sticker. Clear artwork removes the current slot's personal badge and stickers after confirmation. Undo is available until you save.
+- Open **My car → Paint** and choose a colour. The tick shows the selected swatch. In **Vinyl**, choose a panel and select one of 20 symbols or race numbers 01–12. Choose **Upload** to use your own picture. Upload supports PNG, JPEG and WebP up to 5 MiB and 4096 pixels per side. Full restores the original crop. Zoom and directional controls move the crop. Toggle background removes colours close to the top-left pixel. Use confirms a local copy up to 384 pixels per side.
+- Choose **Vinyl** to edit two layers per panel. The minibus has a short nose and shows a sill in Bonnet view. Use Move to roof to relocate a bonnet sticker. Clear artwork removes the current slot's stickers and any saved side-window logo after confirmation. Undo is available until you save.
 - Use **Auto slow** for additional braking help on higher levels. The introductory tiers always enable it. A fresh boost press is required after an impact. Hold forward to drive as soon as the repair countdown ends.
 
 ## Build from source
@@ -267,7 +267,6 @@ Presets 0 through 3 select Auto, Low, Balanced or High. The benchmark uses traff
 
 - [Scope v1.3](RaceItUp-Scope.md) and [development status](STATUS.md) track requirements and remaining work.
 - [Simulation](../game/src/run.gd), [world](../game/src/world.gd), [car](../game/src/car.gd), [garage](../game/src/garage.gd), [menus](../game/src/main.gd) and [save data](../game/src/profile.gd) are separate scripts. Physics runs at 60 steps per second.
-- The local badge generator uses a small neural decoder for the outline and hand-drawn star, bolt and mountain motifs. It works offline and generates four variants. This is a constrained badge designer. It does not accept text prompts. To retrain it, use Python with NumPy 2.0.2 and run `python3 scripts/train_badges.py`. Training data is synthetic and defined in that script. The trained coefficients ship in game/assets/badges.json.
 - The [editable soundtrack register and synthesizer](../game/src/sound.gd) contain 20 original procedural pieces under CC0 1.0. The SONGS array defines each title, tempo, key offset and phrase. The mixer combines synthesis with four original [driving effects](../game/assets/driving) made with OpenAI Sound and edited for the game. The game plays them offline.
 - Made with FMOD Studio by Firelight Technologies Pty Ltd. The native runtime uses [separate FMOD terms](https://www.fmod.com/licensing). See the [binding licence](../game/assets/FMOD-Bindings.txt). The mixer writes generated WAVs under `Data/Sound`. Godot handles playback when the extension is unavailable.
 - Game engine and bundled notices are in [Godot license](../game/assets/Godot-License.txt) and [third-party notices](../game/assets/Godot-ThirdParty.txt). Fonts are [Nunito](../game/assets/Nunito-License.txt) and [Russo One](../game/assets/Russo-License.txt).

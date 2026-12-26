@@ -12,7 +12,7 @@ const OPEN_WHEEL_PARTS=["Body","Left front pod","Right front pod","Left rear pod
 const CRETA_SIGNATURE=3
 const HORNS = ["Compact","Double tap","Touring","Creta Signature","Coach"]
 const PALETTE = ["#ec1715","#ff6533","#ffa320","#ffd53b","#fff58b","#c4f632","#57d85d","#0cb98a","#11d9d8","#20aff9","#3571ff","#3045be","#6827d2","#b65dff","#fc72db","#ff3178","#7f2549","#815b48","#eaa570","#fffffc","#b3d3ed","#60768c","#23344f","#131921"]
-const ICONS = ["★","♥","✿","☀","⚡","☁","☂","☻","♪","✈","♦","♣","▲","●","◆","✦","✪","✸","⚑","✚","01","02","03","04","05","06","07","08","09","10","11","12"]
+const Vinyl = preload("vinyl.gd")
 const BLACK = "#121a27"
 var wheels = []
 var shell
@@ -261,9 +261,14 @@ func apply_art(d):
 func stamp(tile,mark,limit=230):
 	var n
 	var span=mark.scale*256.0
-	if mark.has("image"):
+	if mark.has("image") or Vinyl.SHAPES.has(mark.symbol):
 		n=TextureRect.new()
-		n.texture=texture(mark.image)
+		if mark.has("image"):
+			n.texture=texture(mark.image)
+		else:
+			n.texture=Vinyl.icon(mark.symbol)
+			n.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			n.self_modulate=Color(mark.color)
 		n.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		n.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	else:

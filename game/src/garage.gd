@@ -1,6 +1,6 @@
 extends Node
 const Car = preload("car.gd")
-const Badge = preload("badges.gd")
+const Vinyl = preload("vinyl.gd")
 const UI = preload("ui.gd")
 const NAVY = UI.NAVY
 const BLUE = UI.BLUE
@@ -9,7 +9,7 @@ const GOLD = UI.GOLD
 const RED = UI.RED
 const TEAL = UI.TEAL
 const WHITE = UI.WHITE
-const TABS = ["Car","Paint","Badge","Vinyl"]
+const TABS = ["Car","Paint","Vinyl"]
 var main
 var ui
 var world
@@ -25,17 +25,12 @@ var drag = false
 var moved = false
 var night = false
 var layer_id = 0
-var choices = []
-var badge_theme = 0
-var motif = 0
-var badge_color = "#1468bc"
 var pending_image = ""
 var source_image
 var crop_zoom=1.0
 var crop_pos=Vector2(0.5,0.5)
 var cutout=false
 var preview_rect
-var is_logo = false
 var comparing = false
 var linked = false
 var lock_angle=0.0
@@ -131,13 +126,12 @@ func refresh():
 	ui.button("Undo",495,32,105,56,undo,NAVY,"",20).disabled = history.is_empty()
 	ui.button("Redo",612,32,105,56,undo.bind(true),NAVY,"",20).disabled = future.is_empty()
 	ui.panel(740,16,520,682,NAVY,28,3)
-	for i in 4:
-		ui.button(TABS[i],760+122*i,38,114,56,switch.bind(i),GREEN if i==tab else "#306096","",21)
+	for i in TABS.size():
+		ui.button(TABS[i],760+163*i,38,154,56,switch.bind(i),GREEN if i==tab else "#306096","",21)
 	match tab:
 		0: car_tab()
 		1: paint_tab()
-		2: badge_tab()
-		3: vinyl_tab()
+		2: vinyl_tab()
 	status = ui.text("Drag to turn",76,529,589,42,21,WHITE)
 	status.add_theme_constant_override("outline_size",7)
 	status.add_theme_color_override("font_outline_color",Color(NAVY))
@@ -150,7 +144,8 @@ func refresh():
 	ui.button("Reset car",483,651,168,44,question.bind("Reset this car?",reset),RED,"",18)
 	if tab==0:
 		ui.button(["Turn tyres","Straighten","Other side"][int(lock_angle)],37,128,195,50,steering_preview,BLUE,"",18)
-	elif tab in [2,3]:
+	elif tab==2:
+		ui.button("Clear artwork",290,129,200,51,clear_art,RED,"",19)
 		ui.button("Saved art",506,129,178,51,art_library,BLUE,"",19)
 	ui.button("Done",767,604,466,68,save,GREEN,"",30)
 
@@ -200,15 +195,15 @@ func pick(pos):
 	var hit=world.car.panel_at(cam.project_ray_origin(pos),cam.project_ray_normal(pos))
 	if hit<0: return
 	# The whole-body base coat has no vinyl slot.
-	if tab==3 and hit==0: return
+	if tab==2 and hit==0: return
 	part=hit
 	layer_id=0
-	if tab!=3: tab=1
+	if tab!=2: tab=1
 	refresh()
 
 func switch(i):
 	tab = i
-	if tab==3 and not part:
+	if tab==2 and not part:
 		select_part(1)
 		return
 	refresh()
@@ -251,8 +246,8 @@ func paint_tab():
 	ui.select("Paint a part",panel_names(),part,770,113,456,select_part)
 	for i in 24:
 		var col = Car.PALETTE[i]
-		var chosen = d.parts.get(Car.PARTS[part],d.body)==col
-		ui.button("✓" if chosen else "",770+(i%6)*77,209+floori(i/6.0)*65,65,52,paint.bind(col),col,"",25)
+		var chosen = Color(d.parts.get(Car.PARTS[part],d.body))==Color(col)
+		ui.button("",770+(i%6)*77,209+floori(i/6.0)*65,65,52,paint.bind(col),col,"selected" if chosen else "",25)
 	ui.text("Custom",770,474,112,47,19,WHITE,0)
 	color_picker(d.parts.get(Car.PARTS[part],d.body),880,474,95,paint)
 	ui.button("Unlink" if linked else "Link pair",999,474,222,46,func(): linked=not linked; refresh(),GREEN if linked else BLUE,"",19).disabled = part<1 or part>8
@@ -268,53 +263,6 @@ func paint(col):
 			if col: d.parts[Car.PARTS[i]]=col
 			else: d.parts.erase(Car.PARTS[i])
 	refresh()
-
-func edit(key,t,x,w,limit):
-	ui.text(t,x,115,w,25,17,"#a6d7fc",0)
-	var n = LineEdit.new()
-	n.max_length = limit
-	n.text = d[key]
-	n.placeholder_text = "Type here"
-	n.add_theme_font_size_override("font_size",19)
-	n.focus_entered.connect(remember)
-	n.text_changed.connect(func(s): d[key]=s; preview())
-	ui.place(n,x,145,w,50)
-
-func badge_tab():
-	edit("brand","Team name",770,216,20)
-	edit("name","Windscreen",1000,228,12)
-	ui.select("Badge shape",Badge.THEMES,badge_theme,770,216,163,func(i): badge_theme=i)
-	ui.select("Motif",Badge.MOTIFS,motif,949,216,152,func(i): motif=i)
-	color_picker(badge_color,1118,245,103,func(c): badge_color=c)
-	ui.button("4 AI badges · offline",770,310,276,53,generate,BLUE,"",19)
-	ui.button("Built-in",1059,310,162,53,builtin_badge,TEAL,"",19)
-	for i in choices.size():
-		var n = ui.button("",772+i*115,380,103,85,update.bind("logo",choices[i]),"#325578")
-		n.icon = Car.texture(choices[i])
-		n.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.add_theme_constant_override("icon_max_width",74)
-	if not choices: ui.text("Team badge for the side windows",769,377,454,86,22,"#9deaff")
-	ui.button("Upload logo",770,488,225,51,upload.bind(true),TEAL,"",20)
-	ui.button("No team badge",1006,488,215,51,update.bind("logo",""),BLUE,"",20)
-	ui.button("Use initials",770,549,225,42,update.bind("logo","initials"),BLUE,"",17)
-	ui.button("Clear artwork",1006,549,215,42,clear_art,RED,"",17)
-	ui.panel(36,128,322,61,NAVY,15)
-	var emblem=TextureRect.new()
-	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	emblem.texture=Car.BRAND_LOGO
-	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ui.place(emblem,48,135,42,47)
-	ui.text(Car.BUMPER_TEXT,96,133,248,29,19,WHITE,0)
-	ui.text("Fixed on your car",96,160,248,22,15,"#a6d7fc",0)
-	if d.logo and d.logo!="initials":
-		var logo=TextureRect.new()
-		logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		logo.texture=Car.texture(d.logo)
-		logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ui.place(logo,36,203,80,80)
-
-func builtin_badge():
-	update("logo",Badge.render(Badge.builtin(badge_theme,motif,badge_color.trim_prefix("#"))))
 
 # Build the library from saved copies and current edits. Index by content,
 # never by the original local filename or a path on someone else's computer.
@@ -336,11 +284,11 @@ func saved_art():
 
 func art_library(page=0):
 	main.screen("library",refresh)
-	ui.heading("Choose a badge" if tab==2 else "Choose a sticker",refresh)
+	ui.heading("Choose a sticker",refresh)
 	var items=saved_art()
 	ui.panel(88,120,1104,465,NAVY)
 	if not items:
-		ui.text("Upload a picture or make a badge to use it here.",99,248,1082,80,28)
+		ui.text("Upload a picture in Vinyl to reuse it here.",99,248,1082,80,28)
 	for index in range(page*10,mini(page*10+10,items.size())):
 		var item=items[index]
 		var x=119+210*(index%5)
@@ -355,27 +303,19 @@ func art_library(page=0):
 	ui.button("Next",847,611,270,65,art_library.bind(page+1),BLUE).disabled=items.size()<=(page+1)*10
 
 func use_art(image):
-	if tab==2: update("logo",image)
-	else: add_mark("",image)
+	add_mark("",image)
 
 func clear_art():
 	var count=0
 	for marks_list in d.vinyl.values(): count+=marks_list.size()
-	question("Clear badge and %d stickers from %s?"%[count,Car.TYPES[int(d.model)]],func():
+	question("Clear all artwork (%d stickers) from %s?"%[count,Car.TYPES[int(d.model)]],func():
 		remember()
 		d.logo=""
 		d.vinyl={}
 		refresh())
 	ui.text("Other cars keep their copies. You can undo before saving.",100,222,1080,66,25)
 
-func generate():
-	choices.clear()
-	for j in 4:
-		choices.append(Badge.render(Badge.generate(badge_theme,motif,badge_color.trim_prefix("#"))))
-	refresh()
-
-func upload(logo):
-	is_logo = logo
+func upload():
 	if OS.has_feature("web"):
 		preload("browser_upload.gd").choose(self,import_image,5)
 		return
@@ -451,8 +391,7 @@ func adjust_crop(which):
 	preview_rect.texture=ImageTexture.create_from_image(img)
 
 func accept_image():
-	if is_logo: update("logo",pending_image)
-	else: add_mark("",pending_image)
+	add_mark("",pending_image)
 	pending_image=""
 
 func marks():
@@ -461,10 +400,18 @@ func marks():
 func vinyl_tab():
 	if not part: part = 1
 	ui.select("Sticker panel",panel_names().slice(1),part-1,769,105,294,func(i): select_part(i+1))
-	ui.button("Upload",1075,132,148,48,upload.bind(false),TEAL,"",19)
-	for j in 32:
-		var n = ui.button(Car.ICONS[j],770+(j%8)*58,197+floori(j/8.0)*43,49,36,add_mark.bind(Car.ICONS[j]),"#31618a","",21)
-		n.add_theme_font_override("font",UI.BODY)
+	ui.button("Upload",1075,132,148,48,upload,TEAL,"",19)
+	var symbols = Vinyl.SHAPES.keys() + Vinyl.NUMBERS
+	for j in symbols.size():
+		var symbol = symbols[j]
+		var shape = Vinyl.SHAPES.has(symbol)
+		var n = ui.button("" if shape else symbol,770+(j%8)*58,197+floori(j/8.0)*43,49,36,add_mark.bind(symbol),"#31618a","",19)
+		if shape:
+			n.icon = Vinyl.icon(symbol)
+			n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			n.expand_icon = true
+			n.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			n.add_theme_constant_override("icon_max_width",24)
 	layer_id = clampi(layer_id,0,maxi(0,marks().size()-1))
 	for j in 2:
 		ui.button("Layer %d"%(j+1),770+j*121,378,110,44,func(): layer_id=j; refresh(),GREEN if layer_id==j else BLUE,"",16).disabled = j>=marks().size()

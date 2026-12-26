@@ -1,7 +1,7 @@
 extends SceneTree
 const Run = preload("res://src/run.gd")
 const Profile = preload("res://src/profile.gd")
-const Badge = preload("res://src/badges.gd")
+const Vinyl = preload("res://src/vinyl.gd")
 const Sound = preload("res://src/sound.gd")
 var assertions = 0
 var failures = 0
@@ -753,9 +753,9 @@ func _initialize():
 			songs.append(sound.track)
 			last=sound.track
 	sound.free()
-	for j in 3:
-		var img = Image.new()
-		var bytes = Marshalls.base64_to_raw(Badge.render(Badge.generate(j,j,"ef3240")))
-		check(img.load_png_from_buffer(bytes)==OK and img.get_width()==256,"generated badge")
+	check(Vinyl.SHAPES.size()==20 and Vinyl.NUMBERS.size()==12,"vinyl catalogue")
+	for symbol in Vinyl.SHAPES:
+		var sticker=Vinyl.icon(symbol)
+		check(sticker!=null and sticker.get_width()==256,"sticker texture "+symbol)
 	print(assertions," checks, ",failures," failures")
 	quit(int(failures>0))
