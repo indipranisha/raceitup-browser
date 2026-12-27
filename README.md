@@ -4,7 +4,7 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-This edition uses the courses, physics and artwork from [RaceItUp 0.8.10](https://github.com/indipranisha/RaceItUp/tree/v0.8.10).
+This edition uses the courses, physics and artwork from [RaceItUp 0.8.11](https://github.com/indipranisha/RaceItUp/tree/v0.8.11).
 
 Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
 
@@ -18,7 +18,7 @@ Open the **trophy** on Home, then choose **Collection**. Select a card to see it
 
 The 640 × 640 artwork is rendered offline with Blender Cycles. Run `python3 scripts/blender/collectibles.py` with Python 3.13 and `bpy==5.2.6` to rebuild it. The game uses camera-facing images with mipmaps on the road and a foil effect in the collection.
 
-Look below health for your score and pickup count. Each 100 m of road has one randomly placed collectible, for **10 per kilometre**. Drive through one for **100 points**. Gold diamonds on the minimap mark nearby items.
+Look below health for your score and pickup count. Each 100 m of road has one collectible, for **10 per kilometre**. Six appear in your lanes and four in oncoming lanes, in random order. World Tour shortcuts keep globes in the centre. Drive through one for **100 points**. Gold diamonds on the minimap mark nearby items.
 
 Collect shells on Sunny Coast, apples in Orchard Hills, trees in Pine Valley, prisms in Rainbow Town, snowflakes on Snowcap Pass, wrapped toffees on Candy Circuit and miniature cars in Car World. World Tour adds globes alongside its separate star challenge. Reduced motion keeps the collectibles still.
 

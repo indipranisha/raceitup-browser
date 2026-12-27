@@ -14,11 +14,19 @@ var random = RandomNumberGenerator.new()
 func _init(seed_number):
 	seed_value = seed_number ^ 0x52414345
 
-# A separate seed per 100 m keeps traffic unchanged and restores missed
-# items at the same location if a driver backs up to try again.
+# Shuffle an entire kilometre with a private RNG. Every lane gets pickups,
+# and revisiting a stretch reconstructs the same layout without affecting traffic.
 func placement(index,route):
-	random.seed = hash([seed_value,route,index])
-	return Vector2(random.randi_range(0,1)*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
+	var lanes=[0,0,0,1,1,1,2,2,3,3]
+	var slot=index%lanes.size()
+	random.seed=hash([seed_value,route,index-slot])
+	for i in range(lanes.size()-1,0,-1):
+		var j=random.randi_range(0,i)
+		var temp=lanes[i]
+		lanes[i]=lanes[j]
+		lanes[j]=temp
+	random.seed=hash([seed_value,route,index])
+	return Vector2(lanes[slot]*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
 
 func refresh(r):
 	var progress = r.path if r.tour else r.distance

@@ -29,6 +29,18 @@ func test_pickups():
 		check(not names.has(label),"distinct pickup for "+Run.MAPS[route])
 		names.append(label)
 		check(items.placement(0,route)!=Run.Pickups.new(43).placement(0,route),"random per drive")
+		for km in 3:
+			var totals=[0,0,0,0]
+			for i in range(km*10,km*10+10):
+				var p=items.placement(i,route)
+				var lane=Run.LANES.find(p.x)
+				check(lane>=0 and p.y>=i*100 and p.y<(i+1)*100,"one lane-centred pickup per 100 m")
+				if lane>=0: totals[lane]+=1
+				check(p==Run.Pickups.new(42).placement(i,route),"reproducible lane and distance")
+				if r.tour:
+					var point=r.tour.ahead_on_road(p.y-i*100,p.x)
+					check(is_equal_approx(point.length(),Run.Tour.R+p.x),"both sides of World Tour ring")
+			check(totals==[3,3,2,2],"six regular and four oncoming pickups per km")
 		if r.tour:
 			r.tour.before=items.nearby[0].at-Vector2.RIGHT
 			r.tour.pos=r.tour.before+Vector2.RIGHT*2
@@ -41,7 +53,6 @@ func test_pickups():
 		r.start=0
 		for i in 10:
 			var p=items.placement(i,route)
-			check(p.y>=i*100 and p.y<(i+1)*100 and p.x in [-5.25,-1.75],"one per 100 m in driving lanes")
 			r.distance=p.y-.4
 			r.x=p.x
 			r.base=90.
