@@ -31,9 +31,27 @@ var track = -1
 var beat = 0
 var remaining = 0.0
 var paused = false
+# Same order as the garage models. Every profile has three continuous stems
+# synthesized at a reference speed of 2400 rpm by scripts/render_engines.py.
+const MOTORS=["hatch","suv","truck","sedan","van","gt","formula","scala","creta"]
+const REV_SCALE=[1.12,.83,.69,1.,.86,1.14,1.39,1.06,.89]
+# Compensate for the brighter induction bands of high-revving models.
+const TRIM_DB=[-1.,0.,1.,0.,0.,-2.,-5.,-1.,0.]
+const SHIFT_SCALE=[1.08,.88,.73,.98,.82,1.16,1.32,1.03,.92]
+# Reverse, neutral, then 1–6. Each gear has its own mesh ratio, gearbox
+# level and intake gain. Gear and RPM both come from the dashboard simulation.
+const MESH_RATIO=[1.36,1.,.68,.81,.93,1.04,1.14,1.22]
+const MESH_DB=[-26.,-80.,-32.,-34.,-36.,-38.,-40.,-42.]
+const INTAKE_DB=[-22.,-80.,-17.,-16.,-15.,-16.5,-18.,-20.]
+# A quick throttle blip on sports cars, a slower swell on heavier cars.
+# Peak RPM and time to peak (fraction of the entrance).
+const GROWL_PEAK=[3400.,2850.,2650.,3150.,2750.,4350.,4900.,3650.,3100.]
+const GROWL_RISE=[.26,.34,.39,.29,.33,.21,.18,.25,.31]
+var growl_length=0.
+var growl_age=0.
 var vehicle=0
 var load_motor
-var backing
+var gearbox
 var ambience
 var changing=false
 var fading_track=-1
@@ -60,6 +78,9 @@ const DRIVING={
 }
 func sample(kind):
 	if bank.has(kind): return bank[kind]
+	if kind.begins_with("engine_"):
+		bank[kind]=load("res://assets/engines/"+kind.trim_prefix("engine_")+".wav")
+		return bank[kind]
 	if DRIVING.has(kind):
 		bank[kind]=load(DRIVING[kind])
 		return bank[kind]
@@ -99,7 +120,6 @@ func sample(kind):
 					"lead3": y=.48*sin(phase)+.30*sin(phase*1.012)+.2*sin(a*3)
 					"lead4": y=.57*sin(phase+.35*sin(a))+.24*sin(phase*2.01)+.17*sin(a*4)
 				y*=minf(1,t*125)*exp(-5.5*t)
-			"motor": y = sin(a*0.25)*0.56+sin(a*0.5+0.7*sin(4*a))*0.31+sin(a*0.75)*0.12
 			"shuffle":
 				# A short filtered paper swish and two card edges flicking past.
 				var noise=seed_audio.randf_range(-1,1)
@@ -113,7 +133,6 @@ func sample(kind):
 				if kind=="skid": y += 0.26*sin(4*a+sin(0.05*a)*1.5)
 				if kind=="hit": y = (y+0.53*sin(a*0.42/(1+t*2)))*exp(-t*7)
 				if kind=="tap": y *= exp(-t*53)
-			"reverse": y=sin(a*0.75+0.17*sin(0.05*a))+0.1*sin(a*2)
 			"surf","meadow","woods","town","snow":
 				var idx=["surf","meadow","woods","town","snow"].find(kind)
 				last=lerpf(last,seed_audio.randf_range(-1.0,1.0),[0.18,0.08,0.11,0.05,0.035][idx])
@@ -128,7 +147,7 @@ func sample(kind):
 		if frames<22050: y*=minf(1.0,(frames-i)/280.0)
 		buf.encode_s16(i*2,int(clampf(y,-1,1)*32000))
 	wav.data = buf
-	if kind in ["motor","wind","skid","reverse","surf","meadow","woods","town","snow"]:
+	if kind in ["wind","skid","surf","meadow","woods","town","snow"]:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_end = 22050
 	bank[kind] = wav
@@ -158,7 +177,7 @@ func drain():
 func play(kind,pitch,db,music=false):
 	# Timer callbacks and shuffle animations can outlive the close request.
 	if closing: return
-	if prefs.mute and kind not in BEDS and kind not in ["motor","wind","skid","reverse"]: return
+	if prefs.mute and not kind.begins_with("engine_") and kind not in BEDS and kind not in ["wind","skid"]: return
 	var clip=sample(kind)
 	var gain=db+linear_to_db(maxf(0.0001,(prefs.music if music else prefs.sound)/100.0))
 	if server:
@@ -195,10 +214,10 @@ func setup(options,bag):
 	seed_audio.seed = 121
 	for kind in ["0","1","2","3","4","lead0","lead1","lead2","lead3","lead4","bass","chop","kick","snare","hat","clap","hit","tap","surf","meadow","woods","town","snow","shuffle"]: sample(kind)
 	for kind in DRIVING: sample(kind)
-	backing=play("reverse",1,-80)
-	load_motor=play("motor",1.1,-80)
+	gearbox=play(motor_key("mesh"),1,-80)
+	load_motor=play(motor_key("intake"),1,-80)
 	ambience=play("surf",1,-80)
-	engine = play("motor",1,-80)
+	engine = play(motor_key("exhaust"),1,-80)
 	rush = play("wind",1,-80)
 	skid = play("skid",1,-80)
 	road_noise = play("wind",0.53,-80)
@@ -228,6 +247,7 @@ func _process(dt):
 				voice.apply_gain()
 		AudioServer.set_bus_mute(0,prefs.mute)
 		old_mute=prefs.mute
+	if growl_length>0: update_growl(dt)
 	if paused or prefs.mute or not prefs.music: return
 	blend=minf(3.0,blend+dt)
 	if blend<3.0 and fading_track>=0:
@@ -293,9 +313,9 @@ func fx(event,gear=0):
 		"stop": play("stripe",.75,-17)
 		"hard_stop": play("tire",seed_audio.randf_range(.91,1.06),-15)
 		"lane": play("stripe",seed_audio.randf_range(1.19,1.37),-25)
-		"engage": play("shift",.74,-17)
-		"upshift": play("shift",.94+.043*gear,-15)
-		"downshift": play("shift",.84+.034*gear,-21)
+		"engage": play("shift",.74*SHIFT_SCALE[vehicle],-22)
+		"upshift": play("shift",(.94+.043*gear)*SHIFT_SCALE[vehicle],-21)
+		"downshift": play("shift",(.84+.034*gear)*SHIFT_SCALE[vehicle],-24)
 		"shuffle": play("shuffle",seed_audio.randf_range(0.94,1.09),-12)
 		"stamp": play("1",2.75,-12)
 		"level": play("3",3.0,-11)
@@ -307,13 +327,81 @@ func fx(event,gear=0):
 		"pass","full": play("3",4.0,-14)
 		_: play("tap",1.65,-8)
 
+func motor_key(layer):
+	return "engine_"+MOTORS[vehicle]+"_"+layer
+
+func change_motor(voice,layer):
+	voice.volume_db=-80
+	voice.stream=sample(motor_key(layer))
+	voice.play()
+
+func select_motor(model):
+	if model==vehicle: return
+	vehicle=model
+	change_motor(engine,"exhaust")
+	change_motor(load_motor,"intake")
+	change_motor(gearbox,"mesh")
+
+func silence_motor():
+	growl_length=0.
+	engine.volume_db=-80
+	load_motor.volume_db=-80
+	gearbox.volume_db=-80
+
+func set_revs(rpm):
+	# Preserve idle speed while stretching the rev range for racing engines.
+	var pitch=(850.+(rpm-850.)*REV_SCALE[vehicle])/2400.
+	engine.pitch_scale=pitch
+	load_motor.pitch_scale=pitch
+
+func growl(model,duration=1.15):
+	if closing: return
+	silence_motor()
+	if prefs.mute or not prefs.sound or paused: return
+	select_motor(model)
+	growl_length=duration
+	growl_age=0.
+	update_growl(0.)
+
+func update_growl(dt):
+	growl_age+=dt
+	if growl_age>=growl_length or prefs.mute or not prefs.sound or paused:
+		silence_motor()
+		return
+	# Reuse the driving voices. A new selection replaces the old rev immediately.
+	var t=growl_age/growl_length
+	var rise=GROWL_RISE[vehicle]
+	var throttle=smoothstep(0.,rise,t)*(1.-smoothstep(rise,.69,t))
+	var rev=smoothstep(0.,rise,t)*(1.-smoothstep(rise,.95,t))
+	set_revs(lerpf(950.,GROWL_PEAK[vehicle],rev))
+	var envelope=smoothstep(0.,.055,t)*(1.-smoothstep(.61,1.,t))
+	var db=linear_to_db(maxf(.0001,envelope*prefs.sound/100.))+TRIM_DB[vehicle]
+	engine.volume_db=db-16.+4.*rev
+	load_motor.volume_db=db-27.+13.*throttle
+
+func mix_motor(r,db):
+	if r and r.start and growl_length>0 and r.model==vehicle: return
+	if r: select_motor(r.model)
+	growl_length=0.
+	if not r or db<=-70:
+		silence_motor()
+		return
+	db+=TRIM_DB[vehicle]
+	var slot=r.gear+1
+	var revs=clampf((r.rpm-850.)/6100.,0.,1.)
+	var clutch=sin(PI*r.shift_ticks/10.)
+	var driving=(r.throttle or r.gear<0) and not r.braking
+	set_revs(r.rpm)
+	gearbox.pitch_scale=r.rpm/2400.*MESH_RATIO[slot]
+	engine.volume_db=db-21.+4.*revs-5.*clutch
+	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-12.*clutch-(0. if driving else 14.) if r.gear else -80.
+	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-(0. if driving else 5.) if r.gear else -80.
+
 func drive(r):
 	if closing: return
-	var db = -80.0 if prefs.mute or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
-	load_motor.volume_db=db-28 if r and r.throttle and r.speed>0 and not r.braking else -80
-	backing.volume_db=db-35 if r and r.speed<0 else -80
+	var db = -80.0 if prefs.mute or not prefs.sound or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
+	mix_motor(r,db)
 	ambience.volume_db=-80
-	engine.volume_db = db-22
 	road_noise.volume_db = db-36
 	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
 	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
@@ -329,15 +417,9 @@ func drive(r):
 	var dusk=1-smoothstep(0,90,time)+smoothstep(300,390,time)
 	ambience.volume_db=db-29.0+(dusk*6 if region in [1,2] else -dusk*4)
 	ambience.pitch_scale=0.94+0.08*sin(time*TAU/10)
-	var revs=clampf((r.rpm-850.)/6100.,0.,1.)
-	var clutch=sin(PI*r.shift_ticks/10.)
-	load_motor.pitch_scale=1.06+revs*2.73
-	load_motor.volume_db-=clutch*8.
-	engine.volume_db-=clutch*4.
 	brake_noise.pitch_scale=.62+absf(r.speed)*.009
 	skid.volume_db=move_toward(skid.volume_db,-80.0,get_process_delta_time()*210) if db> -70 else -80
 	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85,0.59,0.77][region]+absf(r.speed)*0.005
-	engine.pitch_scale = 1.65 if r.speed<0 else [0.92,0.78,0.71,0.89,0.65,1.35,1.86,.95,.84][vehicle]+revs*2.08
 	if r.speed>0.6*r.CAPS[r.level] and (r.braking or abs(r.steer)>0.8):
 		skid.volume_db = db-(31 if r.braking else 24)
 		skid.pitch_scale = 0.86 if r.braking else 1.23

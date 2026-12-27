@@ -10,24 +10,34 @@ const TEAL = "#00a5ac"
 const FONT = preload("res://assets/russo.ttf")
 const BODY = preload("res://assets/nunito.ttf")
 const ICONS = {
+"reverse":'<path d="M10 20L32 42L54 20M9 55H55" fill="none" stroke="white" stroke-width="7"/>',
+"brake":'<g stroke="white" stroke-width="5" fill="none"><circle cx="32" cy="32" r="18"/><path d="M12 12Q-4 32 12 52M52 12Q68 32 52 52M32 21V35M32 39V44"/></g>',
+"accelerate":'<path d="M10 33L32 12L54 33M10 53L32 32L54 53" fill="none" stroke="white" stroke-width="8"/>',
+"right":'<path d="M31 9L54 32L31 55M10 9L33 32L10 55" fill="none" stroke="white" stroke-width="8"/>',
+"left":'<path d="M33 9L10 32L33 55M54 9L31 32L54 55" fill="none" stroke="white" stroke-width="8"/>',
+"resume":'<path d="M15 6L56 32 15 58Z"/>',
+"home":'<path d="M2 31L32 5 62 31 57 37 32 16 7 37ZM12 36L32 20 52 36V57H38V41H26V57H12Z"/>',
+"restart":'<path d="M13 26A21 21 0 1 1 14 45" fill="none" stroke="white" stroke-width="7"/><path d="M4 9L5 33L28 27Z"/>',
+"globe":'<g fill="none" stroke="white" stroke-width="4.5"><circle cx="32" cy="32" r="26"/><ellipse cx="32" cy="32" rx="12" ry="26"/><path d="M8 23H56M8 41H56"/></g>',
+"horn":'<g fill="none" stroke="white" stroke-width="5" stroke-linejoin="round"><path d="M5 26H16L37 12V50L16 36H5ZM12 36L16 52H24L20 39M45 21Q53 31 45 41M52 13Q67 31 52 49"/></g>',
 "selected":'<circle cx="32" cy="32" r="29" fill="#09152c" stroke="white" stroke-width="4"/><path d="M16 32L27 43L48 21" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
-"player":'<circle cx="32" cy="18" r="13"/><path d="M6 57C6 27 58 27 58 57Z"/>',
+"player":'<g fill="none" stroke="white" stroke-width="5"><circle cx="32" cy="19" r="12"/><path d="M10 56C10 32 54 32 54 56Z"/></g>',
 "update":'<path d="M32 8V40M17 27L32 42L47 27M9 41V54H55V41" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
 "shuffle":'<path d="M6 17H15C30 17 32 47 47 47H51M6 47H15C30 47 32 17 47 17H51" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/><path d="M46 5L61 17L46 29ZM46 35L61 47L46 59Z"/>',
-"drive":'<path d="M16 10 Q16 5 22 8 L54 28 Q59 32 54 36 L22 56 Q16 59 16 53Z"/>',
-"car":'<path d="M6 28L12 23L18 10H46L52 23L58 28V52H49V47H15V52H6Z"/><path fill="#f08818" d="M18 23L22 15H42L46 23Z"/><circle fill="#f08818" cx="17" cy="34" r="5"/><circle fill="#f08818" cx="47" cy="34" r="5"/>',
+"drive":'<circle cx="32" cy="32" r="26" fill="none" stroke="white" stroke-width="6"/><path d="M6 23Q32 31 58 23V32Q38 32 36 57H28Q26 32 6 32Z"/><circle cx="32" cy="33" r="4" fill="#0a1b31"/>',
+"car":'<path fill-rule="evenodd" d="M5 26H11L18 11H46L53 26H59V32L56 34V55H46V49H18V55H8V34L5 32ZM17 26H47L42 16H22ZM13 33V39H25V36ZM51 33L39 36V39H51ZM23 45H41L39 41H25Z"/>',
 "map":'<path d="M4 16L20 8V48L4 56ZM24 8L40 16V56L24 48ZM44 16L60 8V48L44 56Z"/>',
-"cup":'<path d="M15 6H49V11H60Q60 33 46 33Q43 40 35 42V50H46V57H18V50H29V42Q21 40 18 33Q4 33 4 11H15ZM15 17H10Q11 26 16 27ZM49 17L48 27Q53 26 54 17Z" fill-rule="evenodd"/>',
+
 "sound":'<path d="M5 23H16L32 10V54L16 41H5Z"/><path d="M40 20Q52 32 40 44M47 10Q68 32 47 54" fill="none" stroke="white" stroke-width="5"/>',
 "mute":'<path d="M5 23H16L32 10V54L16 41H5Z"/><path d="M40 22L58 40M40 40L58 22" stroke="white" stroke-width="5"/>',
-"gear":'<path d="M26 3H38L40 11L45 13L53 10L59 21L53 27V37L59 43L53 54L45 51L40 53L38 61H26L24 53L19 51L11 54L5 43L11 37V27L5 21L11 10L19 13L24 11Z"/><circle cx="32" cy="32" r="11" fill="#102c50"/>',
+"gear":'<path d="M26 3H38L40 11L45 13L53 10L59 21L53 27V37L59 43L53 54L45 51L40 53L38 61H26L24 53L19 51L11 54L5 43L11 37V27L5 21L11 10L19 13L24 11Z"/><circle cx="32" cy="32" r="11" fill="#12161f"/>',
 "back":'<path d="M29 6L3 32L29 58V40H58V24H29Z"/>',
-"camera":'<path d="M6 17H18L24 9H40L46 17H58V53H6Z"/><circle cx="32" cy="34" r="12" fill="#102c50"/>',
-"pause":'<path d="M13 9H27V55H13ZM37 9H51V55H37Z"/>',
-"lamp":'<path d="M35 10Q62 10 62 32Q62 54 35 54Q25 32 35 10ZM4 14H25V20H4ZM4 29H24V35H4ZM4 44H25V50H4Z"/>',
+"camera":'<g fill="none" stroke="white" stroke-width="5" stroke-linejoin="round"><path d="M6 18H19L24 10H40L45 18H58V54H6Z"/><circle cx="32" cy="35" r="11"/></g>',
+"pause":'<path d="M20 10V54M44 10V54" stroke="white" stroke-width="9"/>',
+"lamp":'<g fill="none" stroke="white" stroke-width="5"><path d="M33 12C68 12 68 52 33 52Q24 32 33 12Z"/><path d="M4 17H23M4 32H21M4 47H23"/></g>',
 "next":'<path d="M35 6L61 32L35 58V40H6V24H35Z"/>',
-"flag":'<path d="M8 5H14V59H8ZM17 7H54V36H17Z"/><path fill="#1767ca" d="M17 7H29V21H17ZM41 7H54V21H41ZM29 21H41V36H29Z"/>',
-"boost":'<path fill="#102c50" d="M30 4H52L38 25H54L14 61L25 36H10Z"/>'
+"flag":'<path d="M6 5H12V60H6Z"/><path fill-rule="evenodd" d="M15 7H59V43H15ZM19 11V20H31V11ZM43 11V20H55V11ZM31 20V30H43V20ZM19 30V39H31V30ZM43 30V39H55V30Z"/>',
+"boost":'<path d="M30 4H52L38 25H54L14 61L25 36H10Z"/>'
 }
 var textures = {}
 var on_press = Callable()
@@ -35,6 +45,7 @@ var focus_first
 var touch_web = OS.has_feature("web") and DisplayServer.is_touchscreen_available()
 var touch_controls = touch_web or OS.has_feature("android")
 func _ready():
+	setup_fonts()
 	size = Vector2(1280,720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -99,43 +110,119 @@ func text(t,x,y,w,h,z=24,color=WHITE,align=1,bold=true):
 	return place(n,x,y,w,h)
 
 func icon(key):
+	if key=="cup": return preload("res://assets/collectibles/cup.png")
 	if not textures.has(key):
 		var img = Image.new()
-		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="white">'+ICONS[key]+'</svg>',2.0)
+		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="white">'+ICONS[key]+'</svg>',3.0)
+		img.generate_mipmaps()
 		textures[key] = ImageTexture.create_from_image(img)
 	return textures[key]
 
+const GRAPHITE = "#12161f"
+const PAPER = "#f5f7fa"
+const FLARE = "#ff6543"
+const RIM = "#525965"
+
+# Draw the two race stripes in canvas coordinates so they stay crisp at any scale.
+class ActionButton extends Button:
+	var stripes=false
+	func _draw():
+		if not stripes or disabled: return
+		var end=Vector2(size.x-20,size.y-9)
+		var height=minf(24,size.y*.23)
+		var color=Color(GRAPHITE) if is_pressed() else Color(FLARE)
+		for i in 2:
+			var foot=end-Vector2(i*9,0)
+			draw_line(foot,foot+Vector2(height*.42,-height),color,5,true)
+
+var display_font=FontVariation.new()
+var control_font=FontVariation.new()
+
+func setup_fonts():
+	display_font.base_font=FONT
+	display_font.variation_transform=Transform2D(Vector2(1,.16),Vector2(0,1),Vector2.ZERO)
+	display_font.spacing_glyph=1
+	control_font.base_font=BODY
+	control_font.variation_opentype={"weight":850}
+
 func button(t,x,y,w,h,action,col=BLUE,symbol="",z=24):
-	var n = Button.new()
+	var n = ActionButton.new()
 	n.text = t
 	n.clip_text = true
-	n.add_theme_font_override("font",FONT)
+	var swatch = symbol=="selected" or (not t and not symbol and w==65)
+	var pedal = symbol in ["brake","reverse","accelerate"]
+	var primary = col in [GREEN,GOLD] and not swatch
+	var hero = symbol in ["drive","resume","accelerate"] or (symbol=="flag" and primary and h>80)
+	var headline = hero or symbol in ["shuffle","car","flag","map","globe","restart","home"] or pedal or (symbol=="gear" and t and z>=25)
+	n.stripes=hero
+	n.text=t.to_upper() if headline else t
+	n.add_theme_font_override("font",display_font if headline else control_font)
 	n.add_theme_font_size_override("font_size",z)
-	n.add_theme_color_override("font_color",Color.WHITE)
-	n.add_theme_color_override("font_hover_color",Color.WHITE)
-	n.add_theme_color_override("font_pressed_color",Color.WHITE)
-	n.add_theme_color_override("font_focus_color",Color.WHITE)
-	n.add_theme_constant_override("outline_size",2)
-	n.add_theme_color_override("font_outline_color",Color("#00000035"))
+	n.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var icon_size=roundi(h*(.75 if symbol=="cup" else .48))
+	var inset=5
 	if symbol:
 		n.icon = icon(symbol)
-		n.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if not t else HORIZONTAL_ALIGNMENT_LEFT
 		n.expand_icon = true
-		n.add_theme_constant_override("icon_max_width",int(h*0.54))
-		n.add_theme_constant_override("h_separation",6)
-	var radius = int(min(h*0.38,27))
-	for state in ["normal","hover","pressed","disabled"]:
-		var bg = Color(col)
-		if state=="hover": bg = bg.lightened(0.10)
-		if state=="pressed": bg = bg.darkened(0.15)
-		if state=="disabled": bg = Color("#73859a")
-		var s = skin(bg,radius,3 if h>=60 else 0,0 if state=="pressed" else (6 if h>=60 else 3))
-		s.content_margin_left = 20 if symbol and t else 4
-		s.content_margin_right = 7 if symbol and t else 4
+		n.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if not t or pedal else HORIZONTAL_ALIGNMENT_LEFT
+		if pedal:
+			n.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+			icon_size=roundi(h*.39)
+		elif t:
+			icon_size=mini(icon_size,roundi(z*1.48))
+			# Centre the icon and its caption as one unit.
+			var font=n.get_theme_font("font")
+			var width=font.get_string_size(n.text,HORIZONTAL_ALIGNMENT_LEFT,-1,z).x
+			var gap=roundi(z*.5)
+			inset=maxi(6,floori((w-width-icon_size-gap)*.5))
+			n.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			n.add_theme_constant_override("h_separation",gap)
+		n.add_theme_constant_override("icon_max_width",icon_size)
+	var base=Color(PAPER if primary else GRAPHITE)
+	var ink=Color(GRAPHITE if primary else PAPER)
+	var accent=symbol in ["boost","brake"] or col==RED
+	var pictogram=Color(FLARE) if accent else ink
+	if swatch or not symbol: pictogram=Color.WHITE
+	if col==RED and not swatch and not symbol: ink=Color("#ff927b")
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var focus=state=="focus"
+		var pressed=state in ["pressed","hover_pressed"]
+		var bg=base
+		var edge=Color("#ffffff" if primary else RIM)
+		var text_color=ink
+		var icon_color=pictogram
+		if state=="hover":
+			bg=Color("#ffffff" if primary else "#242b38")
+			edge=Color(FLARE if primary else "#b9c3d2")
+		if pressed:
+			bg=Color(FLARE)
+			edge=bg
+			text_color=Color(GRAPHITE)
+			icon_color=text_color
+		if swatch:
+			bg=Color(col)
+			edge=Color.WHITE if state!="normal" or symbol else bg.lightened(.18)
+			icon_color=Color.WHITE
+		if state=="disabled":
+			bg=Color("#20252e")
+			edge=Color("#343b46")
+			text_color=Color("#9199a5")
+			icon_color=text_color
+		n.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",text_color)
+		n.add_theme_color_override("icon_"+state+"_color",Color.WHITE if symbol=="cup" else icon_color)
+		var s=skin(Color.TRANSPARENT if focus else bg,6 if swatch else 2,2 if focus or swatch else 1)
+		if not swatch:
+			var cut=clampi(roundi(h*.15),5,15)
+			s.corner_radius_top_left=cut
+			s.corner_radius_bottom_right=cut
+			s.corner_detail=1
+		s.border_color=Color(FLARE) if focus else edge
+		if focus: s.set_expand_margin_all(3)
+		s.content_margin_left=inset
+		s.content_margin_right=5
+		s.content_margin_top=roundi(h*.14) if pedal else 2
+		s.content_margin_bottom=roundi(h*.1) if pedal else 2
 		n.add_theme_stylebox_override(state,s)
-	var focus = skin("#00000000",radius,4)
-	focus.border_color = Color("#ffdd45")
-	n.add_theme_stylebox_override("focus",focus)
 	n.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	n.pressed.connect(func():
 		if on_press.is_valid(): on_press.call()
@@ -156,7 +243,11 @@ func select(t,options,index,x,y,w,action):
 	n.add_theme_font_override("font",FONT)
 	n.add_theme_font_size_override("font_size",20)
 	n.get_popup().add_theme_font_size_override("font_size",20)
-	n.add_theme_stylebox_override("normal",skin("#265581",11))
+	for state in ["normal","hover","pressed","focus"]:
+		var field=skin(GRAPHITE if state=="normal" else "#242b38",4,1)
+		field.border_color=Color(FLARE if state=="focus" else RIM)
+		field.content_margin_left=10
+		n.add_theme_stylebox_override(state,field)
 	n.add_theme_color_override("font_color",Color.WHITE)
 	n.item_selected.connect(action)
 	return place(n,x,y+29,w,45)

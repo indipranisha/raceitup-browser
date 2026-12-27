@@ -68,6 +68,23 @@ func _init(r):
 		t.before=t.pos
 		vehicles.append(t)
 
+# Follow the chosen ring or connector, including the exit of a shortcut.
+func ahead_on_road(metres,offset):
+	var radius=pos.length()
+	var ring=lane(pos)
+	var a=angle(pos)
+	var direction=1. if facing(a).dot(facing(yaw))>=0 else -1.
+	if crossing or absf(radius-ring)>8.:
+		a=link_angle if crossing else connector(pos)
+		var inward=destination==INNER if crossing else facing(yaw).dot(radial(a))<0
+		ring=INNER if inward else R
+		var remaining=absf(radius-ring)
+		if metres<remaining:
+			return radial(a)*move_toward(radius,ring,metres)
+		metres-=remaining
+		direction=1.
+	return radial(a+direction*metres/(ring+offset))*(ring+offset)
+
 func announce(text):
 	message=text
 	notice=110

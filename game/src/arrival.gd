@@ -1,6 +1,7 @@
 extends Control
 # The real garage car rolls into its display position. Sparkles are brief,
 # staggered reflections along its path, drawn without a post-process pass.
+const TRAVEL_SECONDS=1.72
 var age=0.0
 var car
 var start_pos
@@ -30,7 +31,7 @@ func finish():
 func _process(dt):
 	if not is_instance_valid(car): queue_free(); return
 	age+=dt
-	var t=clampf(age/1.72,0,1)
+	var t=clampf(age/TRAVEL_SECONDS,0,1)
 	var travel=1.0-pow(1.0-t,2.35)
 	car.position=start_pos.lerp(end_pos,travel)
 	car.rotation.y=heading+.065*sin(PI*travel)

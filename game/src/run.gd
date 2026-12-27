@@ -2,6 +2,8 @@ extends RefCounted
 # The simulation uses fixed 60 Hz ticks. Rendering, menus and audio never advance it.
 const Tour=preload("tour.gd")
 var tour
+const Pickups=preload("pickups.gd")
+var pickups
 const Handling=preload("handling.gd")
 var chassis
 const Spec=preload("vehicle_spec.gd")
@@ -119,6 +121,8 @@ func _init(settings: Dictionary, tier:int, place:int, endless:bool, clock:int, s
 		assign_plate(traffic[-1])
 
 	if route==5: tour=Tour.new(self)
+	pickups=Pickups.new(seed_value)
+	pickups.refresh(self)
 
 func assign_plate(t):
 	var number=plate_rng.randi_range(100000,999999)
@@ -434,6 +438,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	if tour:
 		var old_radius=tour.pos.length()
 		tour.drive(self,dz,turn)
+		pickups.advance(self)
 		var ring=Tour.lane(tour.pos)
 		if not tour.crossing and absf(old_radius-ring)<7 and absf(tour.pos.length()-ring)<7:
 			stripe(old_radius-ring,tour.pos.length()-ring)
@@ -450,6 +455,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		brush_edge(signf(x))
 	x = clampf(x,-7.25,7.25)
 	update_traffic(dz,tick_fraction)
+	pickups.advance(self)
 	# Resolve swept contacts before awarding a finish on the same tick.
 	if not roam and not recovery and distance>=finish_m:
 		finished=true
@@ -652,11 +658,13 @@ func progress_m():
 	return path if roam else clampf(distance,0.0,finish_m)
 
 func score():
-	return floori(path)+50*stats.passes+(tour.found.size()*100+1000*tour.gates if tour else 0)
+	return floori(progress_m())+50*stats.passes+pickups.count*Pickups.VALUE+(tour.found.size()*100+1000*tour.gates if tour else 0)
 
 func result():
 	var r = stats.duplicate()
-	if roam: r.score=score()
+	r.score=score()
+	r.pickups=pickups.count
+	if tour: r.stars=tour.found.size()
 	r.time = elapsed if not roam else 0
 	r.metres = progress_m()
 	r.average = r.metres*216.0/maxi(1,active if roam else elapsed)

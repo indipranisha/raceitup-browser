@@ -84,6 +84,12 @@ func global_board(game):
 	var free=" · Free · " in id
 	var keys=["score" if free else "time","peak","passes","average","clean","hits","split","nitro","metres"]
 	var labels=["Points" if free else "Finish time","Top speed","Near misses","Average speed","Clean distance","Fewest bumps","First 500 m","Boost time","Distance"]
+	if not free:
+		keys.append("score")
+		labels.append("Points")
+	keys.append("pickups")
+	labels.append("Collected")
+	metric=clampi(metric,0,keys.size()-1)
 	ui.select("Drive",groups,group,121,145,709,func(i): group=i; offset=0; global_board(game))
 	ui.select("Rank by",labels,metric,851,145,309,func(i): metric=i; offset=0; global_board(game))
 	var key=keys[metric]

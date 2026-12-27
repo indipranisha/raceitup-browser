@@ -113,6 +113,7 @@ func refresh():
 	drag = false
 	comparing = false
 	preview()
+	main.showroom_sound(int(d.model))
 	ui.button("",29,29,68,63,cancel,NAVY,"back")
 	ui.panel(115,23,360,88,NAVY,19)
 	var slots = []
@@ -222,7 +223,7 @@ func car_tab():
 	ui.select("Tyre size",["Small","Standard","Large"],d.tyre,770,223,223,func(i): update("tyre",i))
 	ui.select("Finish",["Gloss","Metallic","Satin"],d.finish,1005,223,220,func(i): update("finish",i))
 	ui.select("Horn",Car.HORNS,d.horn,770,321,290,func(i): update("horn",i); main.sound.horn(i))
-	ui.button("Test",1074,346,150,51,func(): main.sound.horn(int(d.horn)),BLUE,"sound",19)
+	ui.button("Test",1074,346,150,51,func(): main.sound.horn(int(d.horn)),BLUE,"horn",19)
 	ui.select("Glass tint",["Clear","Light","Medium","Dark"],d.tint,770,418,287,func(i): update("tint",i))
 	color_picker(d.glass,1074,448,151,func(c): update("glass",c))
 	ui.button("Racing stripes   "+("ON" if d.get("stripes",false) else "OFF"),770,521,454,52,update.bind("stripes",not d.get("stripes",false)),GREEN if d.get("stripes",false) else BLUE,"",21)

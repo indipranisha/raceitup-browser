@@ -86,6 +86,12 @@ func marker(at,rotation,shade):
 	points.push_back(points[0])
 	draw_polyline(points,Color.WHITE,1.8,true)
 
+func pickup_marker(p):
+	var diamond=PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*5,p+Vector2.DOWN*6,p+Vector2.LEFT*5])
+	draw_colored_polygon(diamond,Color("#ffe34b"))
+	diamond.append(diamond[0])
+	draw_polyline(diamond,Color("#503000"),1.4,true)
+
 func route_map():
 	var c=MAP_CENTRE
 	draw_circle(c,90,Color("#03152ace"),true,-1,true)
@@ -103,6 +109,8 @@ func route_map():
 		for i in tour.stars.size():
 			if not tour.found.has(i): draw_circle(c+tour.stars[i]*.157,2.2,Color.GOLD)
 		draw_circle(c+tour.gate(tour.next_gate)*.157,5,Color("#06eeff"))
+		for item in road.pickups.nearby:
+			pickup_marker(c+item.at*.157)
 		marker(c+tour.pos*.157,-tour.yaw,Color("#ff643b"))
 		return
 	if not road: return
@@ -136,6 +144,9 @@ func route_map():
 				for j in 8:
 					for k in 2:
 						draw_rect(Rect2(flag+Vector2(j*4-16,k*4-4),Vector2(4,4)),Color.WHITE if (j+k)%2 else Color("#081327"))
+	for item in road.pickups.nearby:
+		var p=map_point(item.at.y-road.distance,item.at.x)
+		if p.distance_squared_to(c)<68.*68.: pickup_marker(p)
 	for t in road.traffic:
 		if t.d < -56. or t.d>144.: continue
 		var p=map_point(t.d,t.x)

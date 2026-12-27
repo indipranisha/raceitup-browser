@@ -3,6 +3,7 @@ const Car = preload("car.gd")
 const Run = preload("run.gd")
 const World = preload("world.gd")
 const UI = preload("ui.gd")
+const Collection = preload("collection.gd")
 const Profile = preload("profile.gd")
 const Sound = preload("sound.gd")
 const Dash = preload("dashboard.gd")
@@ -14,11 +15,10 @@ const GOLD = UI.GOLD
 const RED = UI.RED
 const WHITE = UI.WHITE
 const TEAL = UI.TEAL
-const NITROX_YELLOW = "#ffcf32"
-const COLORS = ["#038eac","#d26a16","#14885f","#a94baf","#4877ce","#f066aa","#d44333"]
 var players=preload("players.gd").new()
 var introduction=true
 var arrival
+var showroom_model=-1
 var rotating=-1
 var keyboard_drive=false
 var world = World.new()
@@ -129,6 +129,14 @@ func speak(t):
 	var voices = DisplayServer.tts_get_voices_for_language("en")
 	if voices: DisplayServer.tts_speak(t,voices[0],int(opts.speech),1.0,1.0,0,true)
 
+func showroom_sound(model):
+	if introduction or showroom_model!=model:
+		showroom_model=model
+		if introduction:
+			sound.growl(model,preload("arrival.gd").TRAVEL_SECONDS)
+		else:
+			sound.growl(model)
+
 func home():
 	if is_instance_valid(world.mirror): world.mirror.free()
 	run = null
@@ -143,6 +151,7 @@ func home():
 		arrival=preload("arrival.gd").new()
 		ui.add_child(arrival)
 		arrival.begin(world.car)
+	showroom_sound(int(data.cars[data.slot].model))
 	introduction=false
 	ui.title()
 	updates.button()
@@ -153,11 +162,11 @@ func home():
 	ui.panel(529,502,222,40,"#091b32ba",19)
 	ui.text("Drag to turn",529,502,222,40,19,WHITE,1,false)
 	ui.button("",34,33,75,69,toggle_sound,NAVY,"mute" if opts.mute else "sound").tooltip_text = "Sound"
-	ui.button("",1074,33,75,69,records,NAVY,"cup").tooltip_text = "Records"
+	ui.button("",1074,33,75,69,records,NAVY,"cup").tooltip_text = "Records and collection"
 	ui.button("",1168,33,75,69,settings,NAVY,"gear").tooltip_text = "Settings"
-	ui.button("My car",108,565,265,91,garage.open,"#bd611c","car",27)
-	ui.focus_first=ui.button("Drive",394,551,304,113,drive_menu,GREEN,"drive",41)
-	ui.button("Random Free Roam",719,565,453,91,random_roam,"#633db7","shuffle",28)
+	ui.button("My car",74,564,362,94,garage.open,NAVY,"car",25)
+	ui.focus_first=ui.button("Drive",452,564,360,94,drive_menu,GREEN,"drive",39)
+	ui.button("Random Free Roam",828,564,378,94,random_roam,NAVY,"shuffle",22)
 	if data.stamps.size()==Run.LEVELS.size()*Run.COURSES.size(): ui.text("CHAMPION",440,151,400,42,27,GOLD)
 	if profile.warning: ui.text(profile.warning,390,671,500,40,22,NAVY)
 
@@ -203,37 +212,39 @@ func maps():
 	ui.heading("Pick your drive",home)
 	ui.button("Race",65,114,350,70,choose_mode.bind(false),GREEN if not mode else NAVY,"flag",31)
 	ui.button("Free Roam",459,114,360,70,choose_mode.bind(true),GREEN if mode else NAVY,"map",31)
-	ui.button("World Tour",863,114,350,70,world_tour,TEAL,"map",29)
+	ui.button("World Tour",863,114,350,70,world_tour,TEAL,"globe",29)
 	for i in 5:
 		var x = 62+i*233
 		var locked = not mode and i>profile.open_level()
 		var t = "Level %d  •  %s"%[i+1,"Locked" if locked else "%d/%d"%[profile.count(i),Run.COURSES.size()]]
 		if mode: t="Level %d\n%d km/h"%[i+1,Run.CAPS[i]]
-		var n = ui.button(t,x,223,220,63,pick_level.bind(i),BLUE if tier!=i else "#e7840b","",18 if mode else 21)
+		var n = ui.button(t,x,223,220,63,pick_level.bind(i),BLUE if tier!=i else GOLD,"",18 if mode else 21)
 		n.disabled = locked
 	for j in Run.COURSES.size():
 		var i=Run.COURSES[j]
 		var x=43+j*172
 		var y=319
-		var card=ui.button(Run.MAPS[i],x,y,162,183,pick_map.bind(i),GREEN if route==i else NAVY,"",17)
-		for state in ["normal","hover","pressed","focus"]:
+		var card=ui.button(Run.MAPS[i],x,y,162,183,pick_map.bind(i),BLUE if route==i else NAVY,"",17)
+		for state in ["normal","hover","pressed","hover_pressed","focus"]:
 			var style=card.get_theme_stylebox(state)
-			style.set_corner_radius_all(15)
+			style.set_corner_radius_all(5)
 			style.content_margin_top=63
 			if state!="focus":
-				style.border_color=Color(GOLD if route==i else COLORS[j])
-				style.set_border_width_all(4)
+				style.border_color=Color(UI.FLARE if route==i else ("#b9c3d2" if state=="hover" else UI.RIM))
+				style.set_border_width_all(3 if route==i else 1)
 		var picture=TextureRect.new()
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		picture.texture=load("res://assets/route%d.jpg"%i)
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		ui.place(picture,x+7,y+7,148,84)
+		ui.panel(x+105,y+43,50,50,"#0b111de8",8)
+		Collection.image(ui,i,x+107,y+45,46)
 		var cleared=data.stamps.has(Run.stamp(tier,i))
 		var status="Cleared!" if cleared else ("Selected" if route==i else "")
 		ui.text(status,x,y+143,162,24,15,GOLD if cleared else WHITE)
 	ui.text(Run.LEVELS[tier]+"     /     "+("Endless drive" if mode else "1 lap   •   "+km(opts.length_m))+"     /     "+Run.MAPS[route],140,518,1000,48,23)
-	ui.focus_first = ui.button("Play",438,578,404,94,start,GREEN,"drive",43)
+	ui.focus_first = ui.button("Play",438,578,404,94,start,GREEN,"flag",43)
 	ui.button("Settings",941,592,225,65,settings,NAVY,"gear",21)
 
 func choose_mode(v):
@@ -279,7 +290,7 @@ func start():
 	else:
 		world.driving(data.cars[active_slot],run,vp)
 	make_hud()
-	sound.vehicle=int(data.cars[active_slot].model)
+	if run.start: sound.growl(run.model)
 	sound.fx("go" if random_session else "tick")
 	speak("Go" if random_session else "Ready")
 
@@ -303,23 +314,19 @@ func make_hud():
 	hud.region=ui.text(Run.MAPS[route],44,30,283,32,21,WHITE,0)
 	hud.time=ui.text("",44,60,284,32,18,"#a9f6ff",0)
 	hud.line=ui.panel(42,93,280,5,"#41e4bb",3)
-	ui.button("",838,28,61,63,players.choose.bind(self),NAVY,"player").tooltip_text="Change player • "+data.player
-	ui.button("",1178,25,74,70,pause,NAVY,"pause")
-	ui.button("",1088,25,74,70,change_view,NAVY,"camera")
-	ui.button("",998,25,74,70,honk,NAVY,"sound")
-	hud.light = ui.button("",908,25,74,70,lights,NAVY,"lamp")
-	if run.roam:
-		hud.score=ui.text("",192,59,106 if run.tour else 132,32,18,GOLD,2)
-		if run.tour:
-			# The web HUD font lacks the star glyph. Reuse the vinyl silhouette.
-			var star=TextureRect.new()
-			star.texture=Car.Vinyl.icon("★")
-			star.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			star.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-			star.self_modulate=Color(GOLD)
-			star.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			hud.star=ui.place(star,303,64,22,22)
-	else:
+	ui.button("",836,25,76,70,players.choose.bind(self),NAVY,"player").tooltip_text="Change player • "+data.player
+	ui.button("",1176,25,76,70,pause,NAVY,"pause")
+	ui.button("",1091,25,76,70,change_view,NAVY,"camera")
+	ui.button("",1006,25,76,70,honk,NAVY,"horn")
+	hud.light = ui.button("",921,25,76,70,lights,NAVY,"lamp")
+	ui.panel(24,160,322,51,"#09152cf7",8)
+	hud.score=ui.text("",41,162,172,45,24,"#ffe34b",0)
+	Collection.image(ui,run.route,168,163,42)
+	hud.items=ui.text("",210,162,123,45,17,WHITE,2)
+	if run.tour:
+		hud.stars=ui.text("",192,59,106,32,18,GOLD,2)
+		hud.star=Collection.image(ui,Collection.Art.STAR,300,60,30)
+	if not run.roam:
 		hud.timer=ui.text("",241,29,84,31,17,"#a9c8de",2)
 		hud.region.size.x=196
 		hud.region.add_theme_font_size_override("font_size",17)
@@ -330,19 +337,19 @@ func make_hud():
 	hud.info.add_theme_color_override("font_outline_color",Color(NAVY))
 	hud.speed=ui.text("",584,630,112,54,39)
 	if ui.touch_controls:
-		touch_button("left",24,554,128,120,"back","")
-		touch_button("right",170,554,128,120,"next","")
-		touch_button("brake",826,554,120,120,"","Stop",RED)
-		touch_button("reverse",962,554,120,120,"","Back")
-		touch_button("forward",1098,540,158,134,"","Go",GREEN)
-		touch_button("boost",1120,408,114,114,"boost","",NITROX_YELLOW)
+		touch_button("left",24,554,128,120,"left","")
+		touch_button("right",170,554,128,120,"right","")
+		touch_button("brake",826,554,120,120,"brake","Stop",RED)
+		touch_button("reverse",962,554,120,120,"reverse","Back")
+		touch_button("forward",1098,540,158,134,"accelerate","Go",GREEN)
+		touch_button("boost",1120,408,114,114,"boost","")
 	else:
-		touch_button("left",29,584,92,90,"back","")
-		touch_button("right",140,584,92,90,"next","")
-		touch_button("brake",853,586,96,88,"","Stop",RED)
-		touch_button("reverse",969,586,101,88,"","Back")
-		touch_button("forward",1091,559,144,115,"","Go",GREEN)
-		touch_button("boost",1111,457,104,80,"boost","",NITROX_YELLOW)
+		touch_button("left",29,584,92,90,"left","")
+		touch_button("right",140,584,92,90,"right","")
+		touch_button("brake",854,572,108,102,"brake","Stop",RED)
+		touch_button("reverse",974,572,108,102,"reverse","Back")
+		touch_button("forward",1094,558,142,116,"accelerate","Go",GREEN)
+		touch_button("boost",1115,466,100,78,"boost","")
 	hud.notice = ui.panel(434,218,412,118,"#0d244bed",30,4)
 	hud.message = ui.text("",435,220,410,112,45)
 	hud.skip = ui.button("Skip",545,357,190,62,skip_repair,BLUE)
@@ -350,7 +357,7 @@ func make_hud():
 	hud.hint = ui.text("",349,142,582,49,19,WHITE)
 	update_hud(0)
 func touch_button(action,x,y,w,h,symbol,label,col=NAVY):
-	var n = ui.button(label,x,y,w,h,Callable(),col,symbol,24)
+	var n = ui.button(label,x,y,w,h,Callable(),col,symbol,26 if action=="forward" else 18)
 	pads[action]=n
 	n.focus_mode = Control.FOCUS_NONE
 	# _input tracks the current pad, even when a finger slides to another button.
@@ -534,10 +541,7 @@ func update_hud(dt):
 	dash.gear=r.gear_label()
 	dash.return_arrow = not r.recovery and not r.tour and r.x>0.25
 	for key in pads:
-		pads[key].set_pressed_no_signal(pad_down(key))
-		pads[key].modulate=Color("#b9edff") if down(key,PAD_KEYS[key][0],PAD_KEYS[key][1]) else Color.WHITE
-		if keyboard_drive and not fingers:
-			pads[key].modulate.a=.09 if r.speed!=0 else .45
+		pads[key].set_pressed_no_signal(down(key,PAD_KEYS[key][0],PAD_KEYS[key][1]))
 	dash.health=r.health
 	dash.recent_loss=r.damage_amount if r.health>0 and not r.opts.reduced and r.elapsed-r.damage_tick<60 else 0
 	dash.speed=r.speed
@@ -550,19 +554,24 @@ func update_hud(dt):
 		# Truncate rather than announcing 2.00 km five metres early.
 		hud.time.text="%.2f / %s"%[floorf(r.progress_m()/10.0)/100.0,km(r.finish_m)]
 		hud.timer.text=clock(r.elapsed)
+	hud.score.text=str(r.score())+" pts"
+	var bonus=r.elapsed-r.pickups.last_tick<65
+	hud.items.text="+%d pts"%Run.Pickups.VALUE if bonus else "%s  ×%d"%[Run.Pickups.NAMES[r.route],r.pickups.count]
+	hud.items.add_theme_color_override("font_color",Color("#58ffcc" if bonus else "#ffffff"))
 	if r.tour:
 		var t=r.tour
 		hud.region.text=t.NAMES[t.region]
-		hud.score.text="%d / %d"%[t.found.size(),t.stars.size()]
+		hud.stars.text="%d / %d"%[t.found.size(),t.stars.size()]
 		if t.gate_time: hud.region.text+="   "+clock(t.gate_time)
 		dash.tour=t
-	elif r.roam:
-		hud.score.text=str(r.score())+" pts"
 	hud.line.visible = not mode
 	hud.line.size.x = 280*clampf(r.progress_m()/r.finish_m,0,1)
 	hud.speed.visible=drive_view!=1
 	hud.speed.text=str(roundi(absf(r.speed)))
-	hud.light.modulate = Color("#ffdf61") if r.lamps else Color.WHITE
+	if hud.get("lamps_on")!=r.lamps:
+		hud.lamps_on=r.lamps
+		for state in ["normal","hover","focus"]:
+			hud.light.add_theme_color_override("icon_"+state+"_color",Color(UI.FLARE if r.lamps else UI.PAPER))
 	hud.info.text = ["Chase","Cockpit","Bonnet","Bumper"][drive_view] if hint_time>0 else ("Near miss!" if hint_time<0 else "")
 	if r.tour and r.tour.notice: hud.info.text=r.tour.message
 	if r.shield:
@@ -596,12 +605,13 @@ func pause():
 	world.mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	screen("pause",resume)
 	ui.heading("Pit stop",resume)
+	ui.text("%d pts"%run.score(),342,31,184,54,23,"#ffe34b",0)
 	ui.text("%s   •   %d near misses   •   Top %d km/h"%[km(run.progress_m()),run.stats.passes,roundi(run.stats.peak)],531,31,692,54,21,"#a9f6ff",2)
-	ui.focus_first = ui.button("Resume",417,141,446,95,resume,GREEN,"drive",40)
-	ui.button("Restart",245,279,378,76,confirm.bind(start),BLUE,"flag",29)
+	ui.focus_first = ui.button("Resume",417,141,446,95,resume,GREEN,"resume",40)
+	ui.button("Restart",245,279,378,76,confirm.bind(start),BLUE,"restart",29)
 	ui.button("Settings",656,279,378,76,settings,NAVY,"gear",29)
 	ui.button("Garage",245,389,378,76,confirm.bind(garage.open),TEAL,"car",29)
-	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"back",29)
+	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"home",29)
 	ui.button(("Mirror   " if ui.touch_controls else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
 	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
 	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates],124,574,1032,44,20)
@@ -642,12 +652,20 @@ func results():
 	var completed = profile.count(tier)==Run.COURSES.size()
 	sound.fx("level" if completed else "stamp")
 	ui.heading("Champion!" if completed and tier==4 else ("Level cleared!" if completed else "Map cleared!"),home)
-	ui.panel(207,132,866,356,NAVY,34,3)
-	ui.text(Run.MAPS[route],220,160,840,68,47,GOLD)
-	ui.text("Level %d     •     %d of %d stamps"%[tier+1,profile.count(tier),Run.COURSES.size()],230,239,820,46,27)
-	ui.text("%s      •      %s      •      %d km/h"%[km(result.metres),precise_clock(result.time),result.peak],226,310,828,54,32)
-	ui.text("New personal best!" if wins else "Great driving!",240,390,800,64,36,"#56f2c2")
-	if wins: ui.button("",248,379,76,70,records,GOLD,"cup")
+	var reward=Collection.Art.CUP if wins else route
+	var panel=Collection.face(ui,reward,128,129,311,377,true)
+	if not opts.reduced: Collection.shine(panel)
+	Collection.image(ui,reward,147,152,273)
+	ui.text("Personal best" if wins else Collection.title(route),137,436,293,51,28,"#ffda86")
+	ui.panel(465,129,685,377,"#0b111df4",9)
+	ui.text(Run.MAPS[route],501,155,614,65,43,WHITE,0)
+	ui.text("Level %d     •     %d of %d stamps"%[tier+1,profile.count(tier),Run.COURSES.size()],503,220,610,40,22,"#b1bfd4",0)
+	ui.text("%s    •    %s    •    %d km/h"%[km(result.metres),precise_clock(result.time),result.peak],502,281,620,48,26,WHITE,0)
+	ui.text("%d pts"%result.score,502,338,259,52,29,"#ffda86",0)
+	Collection.image(ui,route,784,337,53)
+	ui.text("%d collected"%result.pickups,845,338,270,52,24,WHITE,0)
+	ui.text("New personal best!" if wins else "Great driving!",502,408,354,63,26,"#56f2c2",0)
+	ui.button("Records",880,404,229,65,records,NAVY,"cup",22)
 	ui.focus_first = ui.button("Next map",475,551,330,90,advance,GREEN,"next",32)
 	ui.button("Again",147,560,273,75,start,BLUE)
 	ui.button("Home",861,560,273,75,home,NAVY)
@@ -759,6 +777,7 @@ func precise_clock(ticks):
 func records():
 	screen("records",home)
 	ui.heading("Leaderboard",home)
+	ui.button("Collection",511,36,219,55,Collection.gallery.bind(self),NAVY,"cup",21)
 	ui.button("Personal",747,36,219,55,records,GREEN,"",22)
 	ui.button("Global",979,36,220,55,players.global_board.bind(self),BLUE,"",22)
 	ui.text(data.player+"   •   "+("Last drive" if show_last else "Personal bests"),143,87,607,32,20,"#a9deff",0,false)
@@ -770,15 +789,18 @@ func records():
 	record_index = clampi(record_index,0,ids.size()-1)
 	var record = data.records[ids[record_index]]
 	ui.panel(98,125,1084,465,NAVY)
-	ui.select("Drive",ids,record_index,157,144,953,func(i): record_index=i; records())
+	ui.select("Drive",ids,record_index,144,144,759,func(i): record_index=i; records())
+	var points=record.get("last",{}).get("score") if show_last else record.get("score",{}).get("value")
+	ui.text("Last score" if show_last else "Best score",908,144,255,28,17,"#9cebf6")
+	ui.text("%d pts"%points if points!=null else "—",908,173,255,44,25,"#ffe34b")
 	var labels = {"time":"Best finish","split":"First 500 m","passes":"Near misses","peak":"Top km/h","average":"Average km/h","metres":"Distance","clean":"Clean distance","hits":"Fewest bumps","nitro":"Boost time"}
 	var i = 0
 	for metric in labels:
 		var free_score=metric=="time" and " · Free · " in ids[record_index]
-		var key="score" if free_score else metric
+		var key="pickups" if free_score else metric
 		var x = 128+(i%3)*348
 		var y = 238+floori(i/3.0)*111
-		ui.text("Best score" if free_score else ("Bumps" if show_last and key=="hits" else labels[key]),x,y,325,30,21,"#9cebf6")
+		ui.text("Collected" if free_score else ("Bumps" if show_last and key=="hits" else labels[key]),x,y,325,30,21,"#9cebf6")
 		var stats = record.get(key)
 		var value = "—"
 		var total=record.get("last",{}).get(key) if show_last else stats.value if stats else null
@@ -792,7 +814,7 @@ func records():
 func clear_prompt():
 	screen("clear",records)
 	ui.heading("Clear your records?",records)
-	ui.text("Only your scores will be cleared. Cars and stamps will stay.",120,205,1040,70,32)
+	ui.text("Scores and collection progress will reset. Cars and stamps will stay.",78,205,1124,70,26)
 	ui.button("Cancel",298,372,315,78,records,GREEN)
 	ui.button("Clear",661,372,315,78,clear_records,RED)
 

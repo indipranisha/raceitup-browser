@@ -4,9 +4,23 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-This edition uses the courses, physics and artwork from [RaceItUp 0.8.6](https://github.com/indipranisha/RaceItUp/tree/v0.8.6).
+This edition uses the courses, physics and artwork from [RaceItUp 0.8.10](https://github.com/indipranisha/RaceItUp/tree/v0.8.10).
 
 Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
+
+### Engine sounds
+
+Each of the nine cars has its own synthesized engine sound, including separate profiles for the Renault Scala and Creta II. Listen for a short rev when the car rolls in, when you switch models in **My car**, and during the countdown. Random Free Roam plays it when the final car is revealed. The exhaust follows RPM, the intake responds to the throttle, and the gearbox changes tone in reverse and across all six forward gears. Lift off to hear the intake settle. Lower **Music** in Settings to hear the shifts more clearly.
+
+### Collectibles
+
+Open the **trophy** on Home, then choose **Collection**. Select a card to see it up close and learn where to find it. Each driver has ten cards. Eight show the best pickup count for each route, one shows the best World Tour star count, and one celebrates a personal best in a completed race. Only saved drives count. Earlier records without pickup or star counts will fill in as you drive. Clearing personal records also clears card progress.
+
+The 640 × 640 artwork is rendered offline with Blender Cycles. Run `python3 scripts/blender/collectibles.py` with Python 3.13 and `bpy==5.2.6` to rebuild it. The game uses camera-facing images with mipmaps on the road and a foil effect in the collection.
+
+Look below health for your score and pickup count. Each 100 m of road has one randomly placed collectible, for **10 per kilometre**. Drive through one for **100 points**. Gold diamonds on the minimap mark nearby items.
+
+Collect shells on Sunny Coast, apples in Orchard Hills, trees in Pine Valley, prisms in Rainbow Town, snowflakes on Snowcap Pass, wrapped toffees on Candy Circuit and miniature cars in Car World. World Tour adds globes alongside its separate star challenge. Reduced motion keeps the collectibles still.
 
 ### What's new since 0.8.4
 
@@ -15,7 +29,7 @@ Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages 
 - Scrapes slow you down and can leave dents. Watch the health bar below the distance counter. At zero health the car stops for repairs, then gets five seconds of protection after the restart countdown.
 - Inspect the rebuilt Creta II and Renault Scala in **My car**. Try the five horn sounds, including Creta Signature, and listen for new ambient sounds in Candy Circuit and Car World.
 
-Hold the green **Go** button for normal acceleration. Hold the **yellow bolt** above it to accelerate with Nitrox using just one finger. You can slide between the two buttons while steering with your other hand. On a keyboard, hold W or Up to accelerate and add Shift for Nitrox.
+Hold the **Go** button for normal acceleration. Hold the **orange bolt** above it to accelerate with Nitrox using just one finger. You can slide between the two buttons while steering with your other hand. On a keyboard, hold W or Up to accelerate and add Shift for Nitrox.
 
 At Full speed, levels 1–5 reach 90, 120, 150, 180 and 210 km/h. Full Nitrox adds up to 60 km/h, with a peak of 270 km/h. Both dashboard and cockpit gauges read up to 300 km/h.
 
@@ -53,6 +67,6 @@ The GitHub Actions browser workflow produces a downloadable `raceitup-browser-ru
 
 Use a current hardware-accelerated browser with WebAssembly and WebGL 2. Start with Low graphics on ordinary laptops and phones. Landscape orientation gives touch controls more room. The 30 fps at 720p performance target and 400–800 MB memory estimate require validation on physical low-end devices. Desktop Chromium and mobile viewport emulation do not establish physical phone performance or Safari compatibility.
 
-The optimized pack is approximately 17 MiB plus a 42 MiB uncompressed engine. Together they transfer approximately 23 MiB with gzip or 59 MiB without compression. See the generated manifest for exact sizes.
+The optimized pack is approximately 20 MiB plus a 42 MiB uncompressed engine. Together they transfer approximately 25 MiB with gzip or 62 MiB without compression. See the generated manifest for exact sizes.
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.

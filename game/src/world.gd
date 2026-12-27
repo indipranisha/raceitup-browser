@@ -54,6 +54,7 @@ var mirror
 var rear
 var car
 var stage
+var pickup_view
 var track = []
 var boards = {}
 var sections = []
@@ -313,6 +314,9 @@ func driving(d,run,viewport,progress=Callable()):
 	display_car(d)
 	sparks=preload("sparks.gd").new()
 	stage.add_child(sparks)
+	pickup_view=preload("pickup_view.gd").new()
+	stage.add_child(pickup_view)
+	pickup_view.build(map)
 	if run.tour:
 		tour_view=preload("tour_view.gd").new()
 		tour_view.build(self,run)
@@ -371,6 +375,7 @@ func draw_race(r,view,dt):
 	var tangent_now=Vector3.FORWARD if r.tour else tangent(last)
 	lighting(r.world/60.0)
 	var physics=r.chassis
+	pickup_view.sync(self,r)
 	var origin_point=Vector3(lateral,lateral*physics.camber,0)
 	if r.tour:
 		var tour=r.tour

@@ -1,5 +1,6 @@
 extends RefCounted
 const Tour=preload("tour.gd")
+const Art=preload("pickup_view.gd")
 const S=preload("shapes.gd")
 const C=preload("coachwork.gd")
 const GROUND=["grass_ground","grass_ground","gravel_concrete","coast_sand_01","coast_sand_01","grass_ground","snow_02","grass_ground","grass_ground","coast_sand_01"]
@@ -45,15 +46,10 @@ func build(world,r):
 	S.add(street,ocean,Vector3.DOWN*1.35,sea)
 	for i in 10: sector(world,i)
 	for p in r.tour.stars:
-		var star=world.group(street)
+		var star=Art.piece(Art.STAR)
+		street.add_child(star)
 		star.position=Tour.point(p)+Vector3.UP*1.65
 		stars.append(star)
-		for i in 5:
-			var a=i*TAU/5
-			var q=Vector3(sin(a),cos(a),0)
-			C.line(star,q*0.18,q*1.12,0.45,S.paint("#ffbc0d",0.22,0.44,0.75),5)
-		S.oval(star,Vector3.ZERO,Vector3(.58,.58,.58),S.paint("#ffea60",0.3,0.28,0.85))
-		S.batch(star)
 	gate=world.group(street)
 	for side in [-1,1]:
 		S.cyl(gate,Vector3(5*side,2.8,0),.19,5.6,S.paint("#00dfad",.21,.16,.73))
@@ -283,8 +279,7 @@ func draw(r,tier):
 		var n=stars[i]
 		n.visible=not tour.found.has(i) and tour.pos.distance_squared_to(tour.stars[i])<44000
 		if n.visible:
-			n.rotation.y=r.world*.024
-			n.position.y=Tour.rise(tour.stars[i])+1.65+.23*sin(r.world*.041+i)
+			n.position.y=Tour.rise(tour.stars[i])+1.65+(0.0 if r.opts.reduced else .14*sin(r.world*.041+i))
 	gate.position=Tour.point(Tour.gate(tour.next_gate))
 	gate.rotation.y=(tour.next_gate+.12)*T
 	gate.visible=Tour.gate(tour.next_gate).distance_to(tour.pos)<196

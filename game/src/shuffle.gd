@@ -150,6 +150,7 @@ func animate():
 		locked=true
 		shuffle_once()
 		sound.fx("stamp")
+		sound.growl(int(cars[slot].model))
 		status.text="Your drive is ready!"
 		var phase="Dawn" if clock<5400 else ("Day" if clock<18000 else ("Dusk" if clock<23400 else "Night"))
 		ready_label.text=Run.MAPS[route]+"     •     "+phase

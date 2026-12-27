@@ -1,0 +1,94 @@
+extends SceneTree
+# Run headless for Godot audio, or on a desktop renderer for FMOD.
+const Sound=preload("res://src/sound.gd")
+const Run=preload("res://src/run.gd")
+const Profile=preload("res://src/profile.gd")
+const Car=preload("res://src/car.gd")
+var failures=0
+
+func _initialize():
+	exercise.call_deferred()
+
+func check(ok,label):
+	if not ok:
+		failures+=1
+		printerr("FAIL ",label)
+
+func exercise():
+	var sound=Sound.new()
+	root.add_child(sound)
+	var opts=Profile.DEFAULTS.duplicate()
+	opts.music=0
+	opts.sound=25
+	opts.mute=false
+	sound.setup(opts,[])
+	var voices=[sound.engine,sound.load_motor,sound.gearbox]
+	var seen={}
+	check(Car.TYPES.size()==Sound.MOTORS.size(),"model coverage")
+	for model in Car.TYPES.size():
+		var r=Run.new(opts,4,0,true,0,42,model)
+		sound.growl(model)
+		sound.update_growl(sound.growl_length*Sound.GROWL_RISE[model])
+		sound.drive(r)
+		check(sound.vehicle==model and sound.engine.stream==sound.sample(sound.motor_key("exhaust")),"entrance model")
+		check(sound.engine.volume_db> -80 and sound.load_motor.volume_db> -80 and sound.gearbox.volume_db<=-80,"stationary rev during countdown")
+		var peak=sound.engine.pitch_scale
+		sound.update_growl(.55)
+		check(sound.engine.pitch_scale<peak,"growl settles")
+		sound.update_growl(1.)
+		check(voices.all(func(v): return v.volume_db<=-80),"growl ends")
+		r.start=0
+		sound.drive(r)
+		await create_timer(.04).timeout
+		for voice in voices:
+			var clip=voice.stream
+			check(clip.loop_mode==AudioStreamWAV.LOOP_FORWARD and clip.format==AudioStreamWAV.FORMAT_16_BITS,"PCM loop")
+			check(voice.playing and (not sound.server or voice.channel.is_playing()),"live channel")
+			var id=hash(clip.data)
+			check(not seen.has(id),"unique layer for "+Car.TYPES[model])
+			seen[id]=true
+		check(sound.gearbox.volume_db<=-80 and sound.engine.volume_db> -80,"idle")
+		var idle=sound.engine.pitch_scale
+		var ratios=[]
+		for g in [-1,1,2,3,4,5,6]:
+			r.gear=g
+			r.rpm=3600.
+			r.speed=-12 if g<0 else Run.SHIFT_KMH[g-1]*.65
+			r.throttle=g>0
+			r.shift_ticks=0
+			sound.drive(r)
+			check(sound.engine.pitch_scale>idle and sound.gearbox.volume_db> -80,"rev and mesh")
+			check(not ratios.has(sound.gearbox.pitch_scale),"gear-specific ratio")
+			ratios.append(sound.gearbox.pitch_scale)
+			var open=sound.load_motor.volume_db
+			r.shift_ticks=5
+			sound.drive(r)
+			check(sound.load_motor.volume_db<open,"clutch dip")
+			if g>0:
+				r.shift_ticks=0
+				r.throttle=false
+				sound.drive(r)
+				check(sound.load_motor.volume_db<open,"coasting")
+		r.recovery=10
+		sound.drive(r)
+		check(voices.all(func(v): return v.volume_db<=-80),"repair")
+		sound.drive(null)
+		check(voices.all(func(v): return v.volume_db<=-80),"menus")
+		await process_frame
+	sound.growl(7)
+	sound.growl(8)
+	sound.update_growl(.2)
+	check(sound.vehicle==8 and sound.get_children().size()==voices.size()+5,"switch without stacking")
+	opts.mute=true
+	sound.update_growl(.05)
+	check(sound.growl_length==0 and sound.engine.volume_db<=-80,"mute during entrance")
+	opts.mute=false
+	opts.sound=0
+	sound.growl(3)
+	check(sound.growl_length==0,"zero effects volume")
+	check(seen.size()==27,"all engines")
+	if sound.server: check(sound.backend=="FMOD","no fallback")
+	print("Engine audio ",sound.backend," layers=",seen.size()," failures=",failures)
+	sound.shutdown()
+	await sound.drain()
+	quit(int(failures>0))

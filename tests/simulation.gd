@@ -20,6 +20,41 @@ func test_run():
 func ticks(r,count,go=true,reverse=false,turn=0,brake=false,boost=false):
 	for i in count: r.step(go,reverse,turn,brake,boost)
 
+func test_pickups():
+	var names=[]
+	for route in Run.MAPS.size():
+		var r=Run.new(Profile.DEFAULTS,4,route,route==5,0,42)
+		var items=r.pickups
+		var label=Run.Pickups.NAMES[route]
+		check(not names.has(label),"distinct pickup for "+Run.MAPS[route])
+		names.append(label)
+		check(items.placement(0,route)!=Run.Pickups.new(43).placement(0,route),"random per drive")
+		if r.tour:
+			r.tour.before=items.nearby[0].at-Vector2.RIGHT
+			r.tour.pos=r.tour.before+Vector2.RIGHT*2
+			r.speed=90
+			items.advance(r)
+			items.advance(r)
+			check(items.count==1 and r.score()==100,"globe scores once independently of stars")
+			continue
+		r.traffic.clear()
+		r.start=0
+		for i in 10:
+			var p=items.placement(i,route)
+			check(p.y>=i*100 and p.y<(i+1)*100 and p.x in [-5.25,-1.75],"one per 100 m in driving lanes")
+			r.distance=p.y-.4
+			r.x=p.x
+			r.base=90.
+			r.step(true,false,0,false,false)
+			check(items.count==i+1 and r.score()==floori(r.distance)+100*(i+1),"moving car collects "+label)
+		r.distance=0
+		items.refresh(r)
+		check(items.nearby.is_empty() and r.result().pickups==10,"backtracking cannot repeat pickups")
+		r.distance=990
+		r.finish_m=1000
+		items.refresh(r)
+		check(items.nearby.is_empty(),"no pickups past finish")
+
 func test_scaling():
 	var q=preload("res://src/graphics.gd").new()
 	q.configure(0,"Apple M3 Max")
@@ -273,7 +308,7 @@ func test_free_roam():
 	check(r.score()==123 and r.result().score==123,"distance and near-miss points")
 	ticks(r,90,false,true)
 	check(r.score()==123,"reversing earns no points")
-	check(not test_run().result().has("score"),"lap keeps finish metric")
+	check(test_run().result().has_all(["time","score","pickups"]),"race stores both time and points")
 
 func test_laps():
 	var r=test_run()
@@ -639,6 +674,7 @@ func _initialize():
 	test_free_roam()
 	test_contacts()
 	test_damage()
+	test_pickups()
 	test_scaling()
 	var r = test_run()
 	ticks(r,150)
