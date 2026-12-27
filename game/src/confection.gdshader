@@ -15,7 +15,9 @@ void fragment(){
 	float edge=1.-smoothstep(.02-aa,.029+aa,abs(d-.257));
 	vec3 sugar=mix(flavour,vec3(1.,.84,.61),cream+.52*edge);
 	ALBEDO=sugar*(.68+.32*pulp+.18*flecks);
-	ROUGHNESS=.26+.24*flecks;
+	float crystal=smoothstep(.72,.86,flecks)*(1.-smoothstep(4.,21.,-VERTEX.z));
+	ROUGHNESS=.36+.29*pulp-.26*crystal;
+	ALBEDO=mix(ALBEDO,vec3(.92,.83,.74),crystal*.31);
 	SPECULAR=.43;
 	EMISSION=sugar*.065;
 }

@@ -614,7 +614,7 @@ func pause():
 	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"home",29)
 	ui.button(("Mirror   " if ui.touch_controls else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
 	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
-	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates],124,574,1032,44,20)
+	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits    •    %d / 4 scenic passes"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates,run.tour.passes.size()],124,574,1032,44,20)
 	if ui.touch_controls:
 		ui.text("Hold Go to drive or the yellow bolt for Nitrox. Tap the camera to change view.",35,611,1210,56,22)
 	else:

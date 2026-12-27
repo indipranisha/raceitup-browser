@@ -53,6 +53,8 @@ var vehicle=0
 var load_motor
 var gearbox
 var ambience
+var outgoing
+var bed_mix=1.
 var changing=false
 var fading_track=-1
 var fading_beat=0
@@ -217,6 +219,7 @@ func setup(options,bag):
 	gearbox=play(motor_key("mesh"),1,-80)
 	load_motor=play(motor_key("intake"),1,-80)
 	ambience=play("surf",1,-80)
+	outgoing=play("surf",1,-80)
 	engine = play(motor_key("exhaust"),1,-80)
 	rush = play("wind",1,-80)
 	skid = play("skid",1,-80)
@@ -401,22 +404,39 @@ func drive(r):
 	if closing: return
 	var db = -80.0 if prefs.mute or not prefs.sound or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
 	mix_motor(r,db)
-	ambience.volume_db=-80
 	road_noise.volume_db = db-36
 	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
 	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
 	if not r:
+		ambience.volume_db=-80
+		outgoing.volume_db=-80
+		bed_mix=1.
 		skid.volume_db=-80
 		return
 	var region=r.tour.BIOMES[r.tour.region] if r.tour else [0,1,2,3,4,0,5,6][r.route]
 	var bed=bank[BEDS[region]]
 	if ambience.stream!=bed:
-		ambience.stream=bed
-		ambience.play()
+		var previous=ambience
+		ambience=outgoing
+		outgoing=previous
+		bed_mix=1. if outgoing.volume_db<=-80 else (1.-bed_mix if ambience.stream==bed else 0.)
+		if ambience.stream!=bed:
+			ambience.volume_db=-80
+			ambience.stream=bed
+			ambience.play()
+	var covered=r.tour.enclosure() if r.tour else 0.
+	bed_mix=minf(1.,bed_mix+get_process_delta_time()*1.25)
+	# Covered passes damp outdoor sounds and bring out drivetrain resonance.
+	if db> -70 and covered>0.:
+		engine.volume_db+=2.8*covered
+		gearbox.volume_db+=3.*covered
+		road_noise.volume_db+=6.*covered
 	var time=r.world/60.0
 	var dusk=1-smoothstep(0,90,time)+smoothstep(300,390,time)
-	ambience.volume_db=db-29.0+(dusk*6 if region in [1,2] else -dusk*4)
-	ambience.pitch_scale=0.94+0.08*sin(time*TAU/10)
+	var target=db-29.0+(dusk*6 if region in [1,2] else -dusk*4)-12.*covered
+	ambience.volume_db=maxf(-80.,target+linear_to_db(sqrt(bed_mix)))
+	outgoing.volume_db=maxf(-80.,target+linear_to_db(sqrt(1.-bed_mix)))
+	ambience.pitch_scale=.965+.048*sin(time*TAU/40)+(.012*(r.tour.region%4) if r.tour else 0.)
 	brake_noise.pitch_scale=.62+absf(r.speed)*.009
 	skid.volume_db=move_toward(skid.volume_db,-80.0,get_process_delta_time()*210) if db> -70 else -80
 	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85,0.59,0.77][region]+absf(r.speed)*0.005

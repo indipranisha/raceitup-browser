@@ -659,7 +659,7 @@ func progress_m():
 	return path if roam else clampf(distance,0.0,finish_m)
 
 func score():
-	return floori(progress_m())+50*stats.passes+pickups.count*Pickups.VALUE+(tour.found.size()*100+1000*tour.gates if tour else 0)
+	return floori(progress_m())+50*stats.passes+pickups.count*Pickups.VALUE+(tour.found.size()*100+1000*tour.gates+250*tour.passes.size() if tour else 0)
 
 func result():
 	var r = stats.duplicate()

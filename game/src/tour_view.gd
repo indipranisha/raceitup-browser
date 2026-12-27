@@ -69,6 +69,30 @@ func ribbon(st,p,q,across_p,across_q,width,v,span):
 		st.set_uv2(Vector2(1. if width<7. else 0.,0.))
 		st.add_vertex(points[j])
 
+func link_road(world,base,asphalt,bearing,scenic):
+	var arm=Tour.radial(bearing)
+	var across=Tour.facing(bearing)
+	# A pair of gold star signs marks each link from either direction.
+	for radius in [Tour.R-12,Tour.INNER+12]:
+		var link=world.group(base)
+		link.position=Tour.point(arm*radius+across*8)
+		link.rotation.y=bearing
+		S.cyl(link,Vector3.UP*1.4,.085,3.0,"#436466",-1,8)
+		S.box(link,Vector3.UP*3.1,Vector3(2.0,2.0,.15),"#134f54")
+		for i in 5:
+			var angle=i*TAU/5
+			C.line(link,Vector3(0,3.1,.13),Vector3(sin(angle)*.79,3.1+cos(angle)*.79,.13),.21,"#ef90ff" if scenic else "#ffbb12",5)
+		S.batch(link)
+	if scenic:
+		for side in [-1,1]:
+			for dist in [315.,353.,391.]:
+				var p=Tour.point(arm*dist+across*side*7.2)
+				S.cyl(base,p+Vector3.UP*1.0,.14,2.0,"#29455b",-1,8)
+				S.cyl(base,p+Vector3.UP*2.1,.18,.24,world.lamp,-1,8)
+	for n in 26:
+		var d=Tour.INNER+6+n*4.65
+		ribbon(asphalt,Tour.point(arm*d)+Vector3.UP*.028,Tour.point(arm*(d+4.65))+Vector3.UP*.028,across,across,6.1,Tour.R-d,-4.65)
+
 func sector(world,id):
 	var a=id*T
 	var base=world.group(street)
@@ -114,6 +138,7 @@ func sector(world,id):
 		if id in [0,1,2,4,5,8] and j>2 and j<div-3:
 			for side in [-1,1]:
 				var t=(b+c)*.5
+				if side<0 and absf(angle_difference(t,Tour.connector(Tour.radial(t))))<.035: continue
 				var edge=Tour.R+side*10.6
 				var p=Tour.point(Tour.radial(t)*edge)
 				var length=(c-b)*edge
@@ -127,28 +152,15 @@ func sector(world,id):
 						S.box(detail,p+Vector3(.0,.31,leg*.81).rotated(Vector3.UP,t),Vector3(.44,.42,.08),"#2c3640",rot)
 		if j%4==1 and j>1 and j<div-2:
 			for side in [-1,1]:
+				if side<0 and absf(angle_difference(b,Tour.connector(u)))<.035: continue
 				var p=Tour.point(u*(Tour.R+side*9.4))
 				if id==1 and absf(b-a)<.068: continue
 				if side==-1 and id in [0,5] and j<11: continue
 				S.cyl(detail,p+Vector3.UP*2.85,.094,5.9,"#374054",-1,8)
 				S.oval(detail,p+Vector3.UP*5.8,Vector3(.34,.24,.34),world.lamp)
 				S.cyl(detail,p+Vector3.UP*6.12,.42,.31,"#28384a",.04,8)
-	var arm=Tour.radial(a+T*.5)
-	var across=Tour.facing(a+T*.5)
-	# A pair of gold star signs marks each link from either direction.
-	for radius in [Tour.R-12,Tour.INNER+12]:
-		var link=world.group(detail)
-		link.position=Tour.point(arm*radius+across*8)
-		link.rotation.y=a+T*.5
-		S.cyl(link,Vector3.UP*1.4,.085,3.0,"#436466",-1,8)
-		S.box(link,Vector3.UP*3.1,Vector3(2.0,2.0,.15),"#134f54")
-		for i in 5:
-			var angle=i*TAU/5
-			C.line(link,Vector3(0,3.1,.13),Vector3(sin(angle)*.79,3.1+cos(angle)*.79,.13),.21,"#ffbb12",5)
-		S.batch(link)
-	for n in 26:
-		var d=Tour.INNER+6+n*4.65
-		ribbon(asphalt,Tour.point(arm*d)+Vector3.UP*.028,Tour.point(arm*(d+4.65))+Vector3.UP*.028,across,across,6.1,Tour.R-d,-4.65)
+	link_road(world,base,asphalt,a+.5*T,false)
+	if id in Tour.PASSES: link_road(world,base,asphalt,a+Tour.PASS_OFFSET*T,true)
 	terrain.generate_normals()
 	S.add(base,terrain.commit(),Vector3.ZERO,ground).set_meta("keep",true)
 	S.add(base,asphalt.commit(),Vector3.UP*.08,road)
@@ -170,7 +182,7 @@ func sector(world,id):
 		var b=a+(j/32.0-.5)*T
 		var side=1 if j%2==0 else -1
 		if absf(b-a)<.248 and side==signf(Tour.DISTANCES[id]): continue
-		if absf(b-a)>.268 and side<0: continue
+		if side<0 and absf(angle_difference(b,Tour.connector(Tour.radial(b))))<.05: continue
 		var p=Tour.point(Tour.radial(b)*(Tour.R+side*rng.randf_range(24.5,28.0)))
 		if id in [0,1,2,4,5] and j%3!=0:
 			town(world,detail,id,p,b)
@@ -181,6 +193,7 @@ func sector(world,id):
 			if id==6: detail.get_child(-1).material_override=conifer
 	for j in 18:
 		var t=a+(.5-(j+.5)/18)*T*.87
+		if absf(angle_difference(t,Tour.connector(Tour.radial(t))))<.04: continue
 		var p=Tour.point(Tour.radial(t)*(Tour.R+(-14.5 if id in [7,9,4] else 14.5)))
 		if id==7: cherry(world,detail,p)
 		elif id in [0,1,5] and j%2==0: world.scenery.orchard(detail,p,rng,false)

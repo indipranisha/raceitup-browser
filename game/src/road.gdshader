@@ -93,9 +93,15 @@ void fragment(){
 	if(!tour && (route==1 || route==2)){
 		ALBEDO=mix(ALBEDO,vec3(.19,.29,.075)*grit,shoulder);
 	}
+	if(!tour && route==4){
+		float snow=smoothstep(6.25,7.65,x+.83*(grit-.65)+.2*sin(.8*metres));
+		ALBEDO=mix(ALBEDO,vec3(.69,.78,.89)*(.66+.49*stone.g),snow);
+		ROUGHNESS=mix(ROUGHNESS,.93,snow);
+	}
 	if(tour || route==2 || route==3 || route==4){
 		float wet=1.-smoothstep(12.,20.,abs(patch_m-104.)+2.*(grit-.6));
-		ALBEDO*=1.-.39*wet;
+		float glint=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),5.);
+		ALBEDO=ALBEDO*(1.-.39*wet)+vec3(.055,.081,.115)*wet*glint;
 		ROUGHNESS=mix(ROUGHNESS,.18+.09*stone.g,wet);
 	}
 }

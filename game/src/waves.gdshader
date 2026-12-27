@@ -18,5 +18,8 @@ void fragment(){
 	ALBEDO+=vec3(.72,.88,.84)*foam*(1.-deep)*.77;
 	vec3 ripple=vec3((a.x+b.y)*.14+.021*crest,0.,(b.x+a.y)*.104+.032*swell);
 	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*ripple);
-	ROUGHNESS=.135+foam*.18;
+	float rim=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),4.);
+	ALBEDO=mix(ALBEDO,vec3(.42,.58,.67),rim*.46);
+	SPECULAR=.32+.18*rim;
+	ROUGHNESS=.097+.058*abs(a.y-b.x)+foam*.21;
 }

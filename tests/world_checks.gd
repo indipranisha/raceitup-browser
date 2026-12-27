@@ -29,17 +29,29 @@ func _initialize():
 		var saved=r.path
 		for j in 240:r.step(true,false,0,false,true)
 		expect(r.shield==300 and r.path==saved and not r.boost,"tour recovery")
-	for origin in [Tour.R,Tour.INNER]:
-		var ride=Run.new(Profile.DEFAULTS,0,5,true,0,42)
-		ride.start=0
-		ride.tour.vehicles.clear()
-		ride.tour.yaw=Tour.STEP*.5-11/origin
-		ride.tour.pos=Tour.radial(ride.tour.yaw)*(origin-3.5)
-		ride.base=49
-		ride.step(true,false,-1 if origin==Tour.R else 1,false,false)
-		for j in 762: ride.step(true,false,0,false,false)
-		expect(ride.stats.hits==0 and Tour.lane(ride.tour.pos)!=origin and not ride.tour.crossing,"assisted connector "+str(origin))
-		expect(ride.tour.found.size()>0,"shortcut star")
+	var tunnel=Run.new(Profile.DEFAULTS,0,5,true,0,42).tour
+	tunnel.region=6
+	tunnel.pos=Tour.radial(6*Tour.STEP)*Tour.INNER
+	expect(tunnel.enclosure()==1.,"covered pass")
+	tunnel.pos=Tour.radial(6*Tour.STEP)*Tour.R
+	expect(tunnel.enclosure()==0.,"open road")
+	var links=[.5]
+	for id in Tour.PASSES: links.append(id+Tour.PASS_OFFSET)
+	for sector in links:
+		for origin in [Tour.R,Tour.INNER]:
+			var ride=Run.new(Profile.DEFAULTS,0,5,true,0,42)
+			ride.start=0
+			ride.tour.vehicles.clear()
+			ride.tour.yaw=Tour.STEP*sector-11/origin
+			ride.tour.pos=Tour.radial(ride.tour.yaw)*(origin-3.5)
+			ride.base=49
+			ride.step(true,false,-1 if origin==Tour.R else 1,false,false)
+			for j in 762: ride.step(true,false,0,false,false)
+			expect(ride.stats.hits==0 and Tour.lane(ride.tour.pos)!=origin and not ride.tour.crossing,"assisted connector "+str(origin))
+			if sector==.5:
+				expect(ride.tour.found.size()>0,"shortcut star")
+			else:
+				expect(ride.tour.passes.has(roundi(sector)),"scenic pass "+str(sector))
 	var path=ProjectSettings.globalize_path("user://qa-world-"+str(Time.get_ticks_usec()))
 	DirAccess.make_dir_recursive_absolute(path)
 	var profile=Profile.new(path+"/profile.json")

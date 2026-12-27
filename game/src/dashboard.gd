@@ -106,6 +106,9 @@ func route_map():
 			var d=tour.radial((i+.5)*tour.STEP)
 			draw_line(c+d*45,c+d*66,Color("#8ac3d9"),4,true)
 			draw_circle(c+tour.radial(i*tour.STEP)*66,3,Color("#5cffb1") if tour.seen.has(i) else Color.WHITE)
+		for i in tour.PASSES:
+			var d=tour.radial((i+tour.PASS_OFFSET)*tour.STEP)
+			draw_line(c+d*45,c+d*66,Color("#5cffb1") if tour.passes.has(i) else Color("#ef90ff"),3,true)
 		for i in tour.stars.size():
 			if not tour.found.has(i): draw_circle(c+tour.stars[i]*.157,2.2,Color.GOLD)
 		draw_circle(c+tour.gate(tour.next_gate)*.157,5,Color("#06eeff"))

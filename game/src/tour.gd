@@ -21,6 +21,10 @@ var vehicles=[]
 var crossing=false
 var link_angle=0.0
 var destination=0.0
+# Four scenic crossings away from the landmark and tunnel footprints.
+const PASSES=[2,4,8,9]
+const PASS_OFFSET=-.24
+var passes={}
 var gates=0
 var next_gate=0
 var gate_time=0
@@ -46,7 +50,17 @@ static func lane(p):
 	return R if p.length()>(R+INNER)/2 else INNER
 static func connector(p):
 	var a=angle(p)
-	return (roundf(a/STEP-0.5)+0.5)*STEP
+	var regular=(floorf(a/STEP)+.5)*STEP
+	var sector=roundi(a/STEP)
+	if posmod(sector,10) in PASSES:
+		var extra=(sector+PASS_OFFSET)*STEP
+		if absf(a-extra)<absf(a-regular): return extra
+	return regular
+
+func enclosure():
+	if region not in [3,6,7]: return 0.
+	var edge=absf(angle_difference(angle(pos),region*STEP))*INNER
+	return (1.-smoothstep(30.,44.,edge))*(1.-smoothstep(8.,14.,absf(pos.length()-INNER)))
 static func gate(i):
 	return radial((i+0.12)*STEP)*(R-5.25)
 func _init(r):
@@ -168,6 +182,13 @@ func drive(r,dz,turn):
 		if r.recovery: return
 	pos=candidate
 	region=zone(pos)
+	if region in PASSES and not passes.has(region) and absf(distance-(R+INNER)*.5)<3.:
+		var side=angle_difference(angle(pos),(region+PASS_OFFSET)*STEP)
+		if absf(side)*distance<9.:
+			passes[region]=true
+			var complete=passes.size()==PASSES.size()
+			announce("All scenic passes!" if complete else "Scenic pass  %d / %d"%[passes.size(),PASSES.size()])
+			r.events.append("level" if complete else "stamp")
 	if not crossing and absf(pos.length()-target)<6.5:
 		safe=radial(angle(pos))*(target-5.25)
 		safe_yaw=angle(pos)

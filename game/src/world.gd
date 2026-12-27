@@ -172,6 +172,10 @@ func lighting(time):
 	env.fog_light_color=Color("#536982").lerp(Color("#c2d6e8"),light).lerp(Color("#ffb182"),warm*0.6)
 	env.fog_density=((0.00145 if tour_view else 0.0024)+0.0012*warm) if race else 0.0002
 	if race and map==6: env.fog_density*=.74
+	if race and map in [1,2,4]:
+		var haze=warm*(.31 if map==1 else .57)
+		env.fog_density*=1.+haze
+		env.fog_light_color=env.fog_light_color.lerp(Color("#bbcfd8"),haze*.52)
 	if routes:
 		routes.light(light)
 		env.fog_density*=[.74,.89,.97,.81,1.22,1.,1.,.69][map]
