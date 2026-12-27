@@ -14,6 +14,7 @@ const GOLD = UI.GOLD
 const RED = UI.RED
 const WHITE = UI.WHITE
 const TEAL = UI.TEAL
+const NITROX_YELLOW = "#ffcf32"
 const COLORS = ["#038eac","#d26a16","#14885f","#a94baf","#4877ce","#f066aa","#d44333"]
 var players=preload("players.gd").new()
 var introduction=true
@@ -41,7 +42,7 @@ const Shuffle=preload("shuffle.gd")
 
 var keys = {}
 var shifts = {}
-var touch = {}
+const MOUSE_POINTER = -1
 var fingers = {}
 const PAD_KEYS={"forward":[KEY_W,KEY_UP],"reverse":[KEY_S,KEY_DOWN],"left":[KEY_LEFT,KEY_A],"right":[KEY_RIGHT,KEY_D],"brake":[KEY_SPACE,KEY_NONE],"boost":[KEY_SHIFT,KEY_NONE]}
 var pads = {}
@@ -328,20 +329,20 @@ func make_hud():
 	hud.info.add_theme_constant_override("outline_size",8)
 	hud.info.add_theme_color_override("font_outline_color",Color(NAVY))
 	hud.speed=ui.text("",584,630,112,54,39)
-	if ui.touch_web:
+	if ui.touch_controls:
 		touch_button("left",24,554,128,120,"back","")
 		touch_button("right",170,554,128,120,"next","")
 		touch_button("brake",826,554,120,120,"","Stop",RED)
 		touch_button("reverse",962,554,120,120,"","Back")
 		touch_button("forward",1098,540,158,134,"","Go",GREEN)
-		touch_button("boost",1120,408,114,114,"boost","","#e68012")
+		touch_button("boost",1120,408,114,114,"boost","",NITROX_YELLOW)
 	else:
 		touch_button("left",29,584,92,90,"back","")
 		touch_button("right",140,584,92,90,"next","")
 		touch_button("brake",853,586,96,88,"","Stop",RED)
 		touch_button("reverse",969,586,101,88,"","Back")
 		touch_button("forward",1091,559,144,115,"","Go",GREEN)
-		touch_button("boost",1111,457,104,80,"boost","","#e68012")
+		touch_button("boost",1111,457,104,80,"boost","",NITROX_YELLOW)
 	hud.notice = ui.panel(434,218,412,118,"#0d244bed",30,4)
 	hud.message = ui.text("",435,220,410,112,45)
 	hud.skip = ui.button("Skip",545,357,190,62,skip_repair,BLUE)
@@ -352,8 +353,9 @@ func touch_button(action,x,y,w,h,symbol,label,col=NAVY):
 	var n = ui.button(label,x,y,w,h,Callable(),col,symbol,24)
 	pads[action]=n
 	n.focus_mode = Control.FOCUS_NONE
-	n.button_down.connect(func(): touch[action]=true)
-	n.button_up.connect(func(): touch.erase(action))
+	# _input tracks the current pad, even when a finger slides to another button.
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	n.toggle_mode = true
 
 func change_view():
 	drive_view=(drive_view+1)%4
@@ -383,13 +385,30 @@ func skip_repair():
 func clear_controls():
 	keys.clear()
 	shifts.clear()
-	touch.clear()
 	pads.clear()
 	fingers.clear()
 	blocked_touch.clear()
 
+func pad_down(action):
+	return action in fingers.values()
+
 func down(action,a,b=KEY_NONE):
-	return touch.has(action) or action in fingers.values() or keys.has(a) or keys.has(b)
+	return pad_down(action) or keys.has(a) or keys.has(b)
+
+func drive_pointer(id,pos,released):
+	var tracked=fingers.has(id) or blocked_touch.has(id)
+	if released:
+		fingers.erase(id)
+		blocked_touch.erase(id)
+	elif not blocked_touch.has(id):
+		# Keep tracking across the gap between Go and the bolt.
+		if tracked: fingers[id]=""
+		for action in pads:
+			if pads[action].get_global_rect().has_point(pos):
+				fingers[id]=action
+				tracked=true
+				break
+	if tracked: get_viewport().set_input_as_handled()
 
 func _input(e):
 	if page=="closing": return
@@ -408,18 +427,15 @@ func _input(e):
 		keyboard_drive=false
 	if page=="garage" and garage.interact(e): return
 	if page=="race" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
-		var tracked=fingers.has(e.index)
-		fingers.erase(e.index)
-		if e is InputEventScreenTouch and not e.pressed:
-			blocked_touch.erase(e.index)
-		elif not blocked_touch.has(e.index):
-			for action in pads:
-				if pads[action].get_global_rect().has_point(e.position):
-					fingers[e.index]=action
-					tracked=true
-					break
-		if tracked: get_viewport().set_input_as_handled()
+		drive_pointer(e.index,e.position,e is InputEventScreenTouch and not e.pressed)
 		return
+	# A touch can also generate a mouse click. A second pointer would keep
+	# the original accelerator pressed when the finger moves away.
+	if page=="race" and e.device!=InputEvent.DEVICE_ID_EMULATION:
+		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+			drive_pointer(MOUSE_POINTER,e.position,not e.pressed)
+		elif e is InputEventMouseMotion and fingers.has(MOUSE_POINTER):
+			drive_pointer(MOUSE_POINTER,e.position,not (e.button_mask & MOUSE_BUTTON_MASK_LEFT))
 	if not e is InputEventKey: return
 	if not e.pressed:
 		if e.keycode==KEY_SHIFT:
@@ -476,7 +492,10 @@ func shutdown():
 func _physics_process(_dt):
 	if page!="race": return
 	var turn = int(down("right",KEY_D,KEY_RIGHT))-int(down("left",KEY_A,KEY_LEFT))
-	run.step(down("forward",KEY_W,KEY_UP),down("reverse",KEY_S,KEY_DOWN),turn,down("brake",KEY_SPACE),down("boost",KEY_SHIFT))
+	# The on-screen bolt is a second accelerator. Keyboard Shift stays a modifier.
+	var bolt = pad_down("boost")
+	var forward = bolt or down("forward",KEY_W,KEY_UP)
+	run.step(forward,down("reverse",KEY_S,KEY_DOWN),turn,down("brake",KEY_SPACE),bolt or keys.has(KEY_SHIFT))
 	if run.speed>0: tutorial[0]=true
 	if run.direction: tutorial[1]=true
 	if run.speed<0: tutorial[2]=true
@@ -490,8 +509,6 @@ func _physics_process(_dt):
 				if fingers[id]!="forward":
 					blocked_touch[id]=true
 					fingers.erase(id)
-			for action in touch.keys():
-				if action!="forward": touch.erase(action)
 		if event=="go": speak("Go")
 		if event=="pass": hint_time = -80
 		sound.fx(event,run.gear)
@@ -517,8 +534,9 @@ func update_hud(dt):
 	dash.gear=r.gear_label()
 	dash.return_arrow = not r.recovery and not r.tour and r.x>0.25
 	for key in pads:
+		pads[key].set_pressed_no_signal(pad_down(key))
 		pads[key].modulate=Color("#b9edff") if down(key,PAD_KEYS[key][0],PAD_KEYS[key][1]) else Color.WHITE
-		if keyboard_drive and not fingers and not touch:
+		if keyboard_drive and not fingers:
 			pads[key].modulate.a=.09 if r.speed!=0 else .45
 	dash.health=r.health
 	dash.recent_loss=r.damage_amount if r.health>0 and not r.opts.reduced and r.elapsed-r.damage_tick<60 else 0
@@ -560,8 +578,8 @@ func update_hud(dt):
 	hud.notice.visible = msg!=""
 	hud.message.visible = msg!=""
 	hud.skip.visible = r.recovery<=180 and r.recovery>120 and not r.hidden
-	if ui.touch_web and not keyboard_drive:
-		hud.hint.text = "Hold Go to drive. Hold an arrow to steer." if not tutorial[0] else "Use the arrows to steer. Hold Go and the bolt to boost."
+	if ui.touch_controls and not keyboard_drive:
+		hud.hint.text = "Hold Go to drive or the bolt for Nitrox." if not tutorial[0] else "Hold an arrow to steer. Hold the bolt for Nitrox."
 	else:
 		hud.hint.text = "W / Up  Go    A D / Arrows  Steer    S / Down  Back" if not tutorial[0] else ("A D / Left Right   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
 	hud.hint.visible = opts.hints and not r.recovery and not r.start and r.elapsed<240 and not tutorial[1]
@@ -584,11 +602,11 @@ func pause():
 	ui.button("Settings",656,279,378,76,settings,NAVY,"gear",29)
 	ui.button("Garage",245,389,378,76,confirm.bind(garage.open),TEAL,"car",29)
 	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"back",29)
-	ui.button(("Mirror   " if ui.touch_web else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
+	ui.button(("Mirror   " if ui.touch_controls else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
 	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
 	if run.tour: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates],124,574,1032,44,20)
-	if ui.touch_web:
-		ui.text("Hold Go and the lightning bolt together to boost. Tap the camera to change view.",35,611,1210,56,22)
+	if ui.touch_controls:
+		ui.text("Hold Go to drive or the yellow bolt for Nitrox. Tap the camera to change view.",35,611,1210,56,22)
 	else:
 		ui.text("L   Lights     •     H   Horn     •     V   Camera     •     Space   Brake     •     Shift + W   Nitrox",35,611,1210,56,22)
 

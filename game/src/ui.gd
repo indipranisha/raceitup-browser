@@ -27,12 +27,13 @@ const ICONS = {
 "lamp":'<path d="M35 10Q62 10 62 32Q62 54 35 54Q25 32 35 10ZM4 14H25V20H4ZM4 29H24V35H4ZM4 44H25V50H4Z"/>',
 "next":'<path d="M35 6L61 32L35 58V40H6V24H35Z"/>',
 "flag":'<path d="M8 5H14V59H8ZM17 7H54V36H17Z"/><path fill="#1767ca" d="M17 7H29V21H17ZM41 7H54V21H41ZM29 21H41V36H29Z"/>',
-"boost":'<path d="M30 4H52L38 25H54L14 61L25 36H10Z"/>'
+"boost":'<path fill="#102c50" d="M30 4H52L38 25H54L14 61L25 36H10Z"/>'
 }
 var textures = {}
 var on_press = Callable()
 var focus_first
 var touch_web = OS.has_feature("web") and DisplayServer.is_touchscreen_available()
+var touch_controls = touch_web or OS.has_feature("android")
 func _ready():
 	size = Vector2(1280,720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

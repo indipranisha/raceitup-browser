@@ -15,7 +15,9 @@ Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages 
 - Scrapes slow you down and can leave dents. Watch the health bar below the distance counter. At zero health the car stops for repairs, then gets five seconds of protection after the restart countdown.
 - Inspect the rebuilt Creta II and Renault Scala in **My car**. Try the five horn sounds, including Creta Signature, and listen for new ambient sounds in Candy Circuit and Car World.
 
-At Full speed, levels 1–5 reach 90, 120, 150, 180 and 210 km/h. Full Nitrox adds up to 60 km/h, with a peak of 270 km/h. Hold Shift and W or press Go and the lightning bolt together. Both dashboard and cockpit gauges read up to 300 km/h.
+Hold the green **Go** button for normal acceleration. Hold the **yellow bolt** above it to accelerate with Nitrox using just one finger. You can slide between the two buttons while steering with your other hand. On a keyboard, hold W or Up to accelerate and add Shift for Nitrox.
+
+At Full speed, levels 1–5 reach 90, 120, 150, 180 and 210 km/h. Full Nitrox adds up to 60 km/h, with a peak of 270 km/h. Both dashboard and cockpit gauges read up to 300 km/h.
 
 Car customization, local driver profiles, races, Free Roam, World Tour, traffic, touch controls and keyboard controls are retained. New browser profiles start with Low graphics, motion blur off and the rearview mirror off. Players can enable the mirror with M. Browser rendering is capped at Balanced quality and a 1280 × 720 canvas, with a 60 fps limit. Actual frame rate depends on the device.
 
@@ -26,6 +28,8 @@ From Home, open **Settings → Posters** to see which designs are on the road. T
 After a repair, the car pulses blue twice per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
 
 ## Build
+
+The driving controls in `game/src/main.gd` are shared by touch browsers and future native Android exports of this project. Both use the larger buttons and single-button Nitrox. Run `godot --path game --audio-driver Dummy --disable-render-loop --script ../tests/touch_controls.gd` to check input behavior after changes.
 
 The [brand kit](https://github.com/indipranisha/RaceItUp/tree/main/branding) lives in the desktop repository. Sync `game/assets/boot.png`, `icon.svg` and `wordmark.png` from that project together.
 
