@@ -20,7 +20,18 @@ func test():
 	game.opts.hints=false
 	game.opts.mute=true
 	game.data.clock=9000
+	game.data.posters=[0,1,2,3,4,5]
+	var ads=game.world.ads
+	ads.refresh(game.profile)
 	game.world_tour()
+	var seen={}
+	for sector in game.world.tour_view.details:
+		for node in sector.find_children("*","MeshInstance3D",true,false):
+			if node.get_parent().name not in ["Hoarding","Poster"]: continue
+			for design in ads.selected:
+				if node.material_override==ads.material(design,node.get_parent().name=="Poster"):
+					seen[design]=true
+	check(seen.size()==6,"all selected designs appear in World Tour")
 	var r=game.run
 	r.start=0
 	var t=r.tour

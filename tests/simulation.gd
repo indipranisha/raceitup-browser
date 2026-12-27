@@ -368,7 +368,7 @@ func test_ramp():
 	for tick in 300:
 		if r.protection_strength()>.999: peaks+=1
 		ticks(r,1)
-	check(peaks==75 and r.protection_strength()==0,"15 paint blinks per second for five seconds")
+	check(peaks==10 and r.protection_strength()==0,"two visible shield pulses per second for five seconds")
 	r.opts.reduced=true
 	r.shield=99
 	var steady=r.protection_strength()

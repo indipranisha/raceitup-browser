@@ -21,6 +21,10 @@ Car customization, local driver profiles, races, Free Roam, World Tour, traffic,
 
 Audio uses Godot's browser backend. Saves and uploaded pictures stay in this browser's IndexedDB storage. Clearing site data removes them. Private browsing and storage restrictions can prevent persistence. Desktop saves are separate. The native updater is inactive on the web.
 
+From Home, open **Settings → Posters** to see which designs are on the road. The six optional designs have individual switches. Uploaded pictures join the rotation automatically and use their own ten slots. These choices stay in the current browser profile.
+
+After a repair, the car pulses blue twice per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
+
 ## Build
 
 The [brand kit](https://github.com/indipranisha/RaceItUp/tree/main/branding) lives in the desktop repository. Sync `game/assets/boot.png`, `icon.svg` and `wordmark.png` from that project together.

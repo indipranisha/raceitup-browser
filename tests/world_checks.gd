@@ -56,6 +56,16 @@ func _initialize():
 	profile.save()
 	ads.refresh(Profile.new(profile.file))
 	expect(ads.selected.size()==16,"10 pictures and 6 optional posters survive restart")
+	# Walk more than one 28-section cycle, including travelling backwards.
+	for count in range(16,0,-1):
+		ads.selected.resize(count)
+		for start in [-64,0,28]:
+			for offset in [1,3]:
+				var seen={}
+				for i in count:
+					var slot=ads.road_slot(start+i*4+offset)
+					seen[posmod(slot,count)]=true
+				expect(seen.size()==count,"all %d designs on sign type %d"%[count,offset])
 	for key in ads.gallery:DirAccess.remove_absolute(ads.directory.path_join(key))
 	DirAccess.remove_absolute(ads.directory)
 	ads.free()

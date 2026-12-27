@@ -55,6 +55,7 @@ var rear
 var car
 var stage
 var track = []
+var boards = {}
 var sections = []
 var track_index = -99999999
 const BLOCKS=28
@@ -125,6 +126,7 @@ func reset():
 	if is_instance_valid(stage): stage.free()
 	stage = group(self)
 	track.clear()
+	boards.clear()
 	sections.clear()
 	track_index=-99999999
 	others.clear()
@@ -275,7 +277,10 @@ func load_sections(index):
 	for node in sections: node.visible=false
 	sections.clear()
 	for slot in range(index-BEHIND,index+AHEAD+1):
-		sections.append(track[section_id(slot,map)])
+		var piece=track[section_id(slot,map)]
+		sections.append(piece)
+		if boards.has(piece):
+			ads.set_art(boards[piece],map+ads.road_slot(slot),posmod(slot,4)==3)
 
 func street_light(o,side):
 	S.cyl(o,Vector3(side*8.7,0.35,3),0.16,0.74,"#646e79")
@@ -293,7 +298,8 @@ func street_light(o,side):
 
 func chunk(index):
 	var o = group(stage)
-	ads.place(o,map,index)
+	if index%2==1 and not ads.selected.is_empty():
+		boards[o]=ads.place(o,map,index,map+ads.road_slot(index))
 	if index%2==0 and not (map==4 and index in [6,18]) and not (map==7 and index in [2,16]):
 		for side in [-1,1]: street_light(o,side)
 	if map==6: candy.build(o,index,scenery)

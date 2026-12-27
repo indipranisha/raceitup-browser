@@ -19,15 +19,17 @@ static func show_menu(main,message=""):
 		if filled:
 			thumbnail(ui,ads.images[name],x+5,y+4,196,96)
 			b.tooltip_text="Remove a local copy"
-	ui.text("Optional posters   •   Choose which ones appear on the road",88,426,1100,45,21,UI.WHITE,0)
+	ui.text("Optional posters     ·     %d selected"%ads.enabled.size(),88,426,1100,45,21,UI.WHITE,0)
 	for i in ads.TITLES.size():
 		var x=88+i*186
 		var active=ads.enabled.has(i)
 		ui.button("",x,482,171,117,toggle.bind(main,i),UI.GREEN if active else "#29486b")
 		thumbnail(ui,ads.material(i,false).albedo_texture,x+8,488,155,77)
-		var label=ui.text("ON" if active else "OFF",x,565,171,29,17)
+		var label=ui.text(ads.TITLES[i]+("   ON" if active else "   OFF"),x,565,171,29,15)
 		label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	ui.text(message if message else "Tap a picture to remove its copy. Empty roads have no ads.",80,610,875,46,18,"#b5e8f7",0)
+	var summary="%d in rotation. Tap an uploaded picture to remove it."%ads.selected.size()
+	if ads.selected.is_empty(): summary="Turn on a poster or add a picture to see it on the road."
+	ui.text(message if message else summary,80,610,875,46,18,"#b5e8f7",0)
 	ui.button("Done",968,610,211,46,main.settings,UI.BLUE,"",20)
 
 static func thumbnail(ui,texture,x,y,w,h):

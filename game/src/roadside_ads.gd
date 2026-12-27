@@ -138,11 +138,29 @@ func material(id,poster):
 	faces[key]=mat
 	return mat
 
-func place(chunk,route,index):
-	if index%2==0 or selected.is_empty(): return
+# Recycled sections keep their sign geometry. Rotate the large and small
+# signs independently so an even number of choices gets both formats.
+func road_slot(index):
+	var offset=ceili(selected.size()/2.0) if posmod(index,4)==3 else 0
+	return floori(index/4.0)+offset
 
+func set_art(face,slot,poster):
+	var id=selected[posmod(slot,selected.size())]
+	var mat=material(id,poster)
+	if face.material_override==mat: return
+	var dims=sign_size(poster)
+	if id is String:
+		var size=images[id].get_size()
+		dims=size*minf(dims.x/size.x,dims.y/size.y)
+	face.scale=Vector3(dims.x,dims.y,1)
+	face.material_override=mat
+
+func sign_size(poster):
+	return Vector2(1.95,2.6) if poster else Vector2(5.9,2.36)
+
+func place(chunk,route,index,slot):
+	if selected.is_empty(): return null
 	var poster=index%4==3
-	var id=selected[(route+int(index/2.0))%selected.size()]
 	var side=-1 if index in [1,7,9,15,17] else 1
 	if route==3 and index in [3,13]: side=-1
 	var p=Node3D.new()
@@ -150,17 +168,24 @@ func place(chunk,route,index):
 	chunk.add_child(p)
 	p.position=Vector3(side*(9.28 if poster else 11.1),0,5.65)
 	p.rotation.y=-side*(0.68 if poster else 0.47)
-	var dims=Vector2(1.65,2.2) if poster else Vector2(5.9,2.36)
-	var centre=Vector3.UP*(2.04 if poster else 3.68)
+	var dims=sign_size(poster)
+	var centre=Vector3.UP*(2.36 if poster else 3.68)
 	var metal=S.paint("#273849",0.37,0.57)
 	S.box(p,centre,Vector3(dims.x+0.13,dims.y+0.13,0.15),metal)
 	for offset in ([0.0] if poster else [-1.82,1.82]):
 		S.box(p,Vector3(offset,centre.y*0.46,0),Vector3(0.14,centre.y,0.14),metal)
-	var face=QuadMesh.new()
-	face.size=dims
-	if id is String:
-		var size=images[id].get_size()
-		face.size=size*minf(dims.x/size.x,dims.y/size.y)
-	S.add(p,face,centre+Vector3.BACK*0.081,material(id,poster))
-	S.add(p,face,centre-Vector3.BACK*0.081,material(id,poster),Vector3(0,PI,0))
 	S.batch(p)
+	# Both sides share a draw call. Keep them clear of the backing even
+	# with a lower-precision depth buffer on mobile.
+	var quad=QuadMesh.new()
+	quad.size=Vector2.ONE
+	var sides=SurfaceTool.new()
+	for sign_z in [-1,1]:
+		var rot=Basis(Vector3.UP,PI if sign_z<0 else 0.)
+		sides.append_from(quad,0,Transform3D(rot,Vector3.BACK*sign_z*.1))
+	var face=MeshInstance3D.new()
+	face.mesh=sides.commit()
+	face.position=centre
+	p.add_child(face)
+	set_art(face,slot,poster)
+	return face

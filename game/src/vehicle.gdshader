@@ -438,7 +438,8 @@ void fragment(){
 	CLEARCOAT=window?0.5:coat*(0.69-finish);
 	CLEARCOAT_ROUGHNESS=0.15;
 	AO=mix(pack.r,smoothstep(0.0,0.82,pack.r),coat);
-	// A warm pearlescent glint leaves the road and the windshield clear.
-	float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
-	EMISSION=emission+driver_light+vec3(.105,.076,.027)*protection*coat*(.28+.72*edge);
+	// Pulse only the protected car. Keep glass, lights and the road readable.
+	float edge=1.-clamp(dot(NORMAL,VIEW),0.,1.);
+	vec3 shield=vec3(.22,.78,1.)*protection*coat*(.56+.44*edge);
+	EMISSION=emission+driver_light+shield;
 }

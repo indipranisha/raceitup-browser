@@ -645,8 +645,8 @@ func resolve_contacts(dz):
 func protection_strength():
 	if shield<=0: return 0.0
 	if opts.reduced: return .55
-	# Four fixed ticks per blink. Only the paint highlight uses this phase.
-	return .5+.5*cos(TAU*15.0*shield/HZ)
+	# A slow pulse stays visible even when a browser skips render frames.
+	return .5+.5*cos(TAU*2.0*shield/HZ)
 
 func progress_m():
 	return path if roam else clampf(distance,0.0,finish_m)

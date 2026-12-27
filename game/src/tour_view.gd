@@ -216,10 +216,16 @@ func sector(world,id):
 	S.box(marker,Vector3(11,3.8,0),Vector3(5.1,1.47,.18),"#135858")
 	S.box(marker,Vector3(11,1.58,0),Vector3(.19,3.4,.19),"#bbbbbb")
 	S.label3(marker,Tour.NAMES[id],Vector3(11,3.8,.11),.64,Vector3.ZERO)
-	var board=world.group(detail)
-	board.position=Tour.point(Tour.radial(a+.18)*Tour.R)
-	board.rotation.y=a+.18
-	world.ads.place(board,id,2*id+1)
+	# Give each city a consecutive selection. Add a second sign only
+	# when more designs are enabled than there are cities.
+	var count=world.ads.selected.size()
+	var cities=Tour.NAMES.size()
+	for slot in range(id,maxi(count,cities) if count else 0,cities):
+		var angle=a+(.18 if slot<cities else -.12)
+		var board=world.group(detail)
+		board.position=Tour.point(Tour.radial(angle)*Tour.R)
+		board.rotation.y=angle
+		world.ads.place(board,id,2*slot+1,slot)
 	S.batch(detail)
 	S.batch(base)
 
