@@ -444,33 +444,49 @@ func _input(e):
 		elif e is InputEventMouseMotion and fingers.has(MOUSE_POINTER):
 			drive_pointer(MOUSE_POINTER,e.position,not (e.button_mask & MOUSE_BUTTON_MASK_LEFT))
 	if not e is InputEventKey: return
+	# Some keyboards report only a physical code. Never store KEY_NONE,
+	# which is also the placeholder for a missing secondary binding.
+	var code=e.keycode if e.keycode!=KEY_NONE else e.physical_keycode
+	if e.physical_keycode==KEY_SHIFT: code=KEY_SHIFT
+	if code==KEY_NONE: return
 	if not e.pressed:
-		if e.keycode==KEY_SHIFT:
-			shifts.erase(e.location)
+		if code==KEY_SHIFT:
+			if e.location==KEY_LOCATION_UNSPECIFIED:
+				shifts.clear()
+			else:
+				shifts.erase(e.location)
+				shifts.erase(KEY_LOCATION_UNSPECIFIED)
 			if shifts: return
-		keys.erase(e.keycode)
+		keys.erase(code)
+		if code in [KEY_W,KEY_UP] and shifts.is_empty() and not keys.has(KEY_W) and not keys.has(KEY_UP):
+			keys.erase(KEY_SHIFT)
 		return
 	if e.echo: return
-	if e.keycode==KEY_ESCAPE and back.is_valid():
+	if code==KEY_ESCAPE and back.is_valid():
 		get_viewport().set_input_as_handled()
 		back.call()
 		return
-	if page=="pause" and e.keycode==KEY_M:
+	if page=="pause" and code==KEY_M:
 		toggle_mirror()
 		return
 	if page!="race":
-		if not get_viewport().gui_get_focus_owner() and ui.focus_first and e.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER]:
+		if not get_viewport().gui_get_focus_owner() and ui.focus_first and code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER]:
 			gamepad_focus = true
 			ui.focus_first.grab_focus()
-			if e.keycode==KEY_ENTER: ui.focus_first.pressed.emit()
+			if code==KEY_ENTER: ui.focus_first.pressed.emit()
 			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
-	if e.keycode in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+	if code in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 		keyboard_drive=true
-	if e.keycode==KEY_SHIFT: shifts[e.location]=true
-	keys[e.keycode] = true
-	match e.keycode:
+	if code==KEY_SHIFT:
+		shifts[e.location]=true
+	elif code in [KEY_W,KEY_UP] and e.shift_pressed:
+		# A Shift held before starting or resuming has no race key-down.
+		# Infer it only on a fresh throttle press, never on auto-repeat.
+		keys[KEY_SHIFT]=true
+	keys[code] = true
+	match code:
 		KEY_L: lights()
 		KEY_H: honk()
 		KEY_V: change_view()

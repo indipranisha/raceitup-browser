@@ -377,6 +377,23 @@ func test_laps():
 	check(p.data.records[p.recent_key].time.value==old_time,"best lap retained")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(file+suffix)
 
+func test_nitrox_assist():
+	var r=Run.new(Profile.DEFAULTS,0,0,false,0,30)
+	r.start=0
+	var lead=r.traffic[1]
+	lead.x=r.x
+	lead.d=12.
+	lead.v=4.
+	r.traffic=[lead]
+	ticks(r,1,true,false,0,false,true)
+	check(not r.boost and r.fuel==6000,"traffic suppresses Nitrox")
+	r.traffic.clear()
+	ticks(r,1,true,false,0,false,true)
+	check(r.boost and r.fuel<6000,"held Nitrox resumes on a clear road")
+	ticks(r,1,true,false,0,true,true)
+	ticks(r,1,true,false,0,false,true)
+	check(not r.boost,"manual braking still needs a fresh boost press")
+
 func test_ramp():
 	for level in 5:
 		for route in Run.COURSES:
@@ -755,6 +772,7 @@ func _initialize():
 	test_players()
 	test_music()
 	test_laps()
+	test_nitrox_assist()
 	test_ramp()
 	test_free_roam()
 	test_contacts()

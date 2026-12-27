@@ -424,8 +424,9 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	previous_base=base
 	base = chassis.drive(self,desired,safe,brake)
 	if not shift or not forward: locked = false
-	elif braking or safe or backward: locked = true
-	boost = forward and shift and not locked and 0<base and base<opts.limit and fuel>0
+	elif brake or backward or previous_base<0: locked = true
+	# Auto slow suppresses Nitrox only while traffic limits acceleration.
+	boost = forward and shift and not locked and not safe and 0<base and base<opts.limit and fuel>0
 	# The button controls consumption immediately. Momentum eases in and
 	# out on the same fixed clock, even on release or an empty tank.
 	boost_ramp=move_toward(boost_ramp,1.0 if boost else 0.0,DT/(BOOST_RISE if boost else BOOST_FALL))
