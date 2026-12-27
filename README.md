@@ -51,7 +51,7 @@ After a repair, the body finish blinks 15 times per second during the five-secon
 
 The driving controls in `game/src/main.gd` are shared by touch browsers and future native Android exports of this project. Both use the larger buttons and single-button Nitrox. Run `godot --path game --audio-driver Dummy --disable-render-loop --script ../tests/touch_controls.gd` to check input behavior after changes.
 
-The [brand kit](https://github.com/indipranisha/RaceItUp/tree/main/branding) lives in the desktop repository. Sync `game/assets/boot.png`, `icon.svg` and `wordmark.png` from that project together.
+The [brand kit](https://github.com/indipranisha/RaceItUp/tree/main/branding) lives in the desktop repository. Sync `game/assets/icon.svg` and `game/assets/wordmark.png` from that project. The web build regenerates `game/assets/boot.png` with the version from `game/project.godot` under the U. Home and About read the same setting.
 
 Run `bash scripts/setup_web.sh` on macOS or Linux x86_64. It downloads checksum-verified Godot 4.4.1 and its matching single-threaded export template, then exports the game to `dist/run/`. The initial download includes the full official export-template archive.
 

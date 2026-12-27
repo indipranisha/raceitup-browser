@@ -258,7 +258,15 @@ func wordmark(y,width):
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.mouse_filter = MOUSE_FILTER_IGNORE
-	return place(logo,(1280-width)/2.0,y,width,width*110.0/570.0)
+	var x=(1280-width)/2.0
+	place(logo,x,y,width,width*110.0/570.0)
+	# The foot of the U is centered 78.6% across the wordmark.
+	var version="V "+str(ProjectSettings.get_setting("application/config/version"))
+	var font_size=clampi(roundi(width*0.037),13,17)
+	while FONT.get_string_size(version,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width*0.15 and font_size>9:
+		font_size-=1
+	text(version,x+width*0.706,y+width*0.148,width*0.16,font_size+5,font_size)
+	return logo
 
 func title():
 	panel(397,25,486,119,"#09152cf5",26)

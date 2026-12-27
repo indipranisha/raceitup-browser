@@ -22,7 +22,7 @@ func check_start():
 			printerr("Unexpected scrolling text on About")
 			quit(1)
 			return
-		if item is Label and item.text=="Version "+str(ProjectSettings.get_setting("application/config/version")):
+		if item is Label and item.text=="V "+str(ProjectSettings.get_setting("application/config/version")):
 			version_visible=item.is_visible_in_tree()
 		if item is Button and item.is_visible_in_tree() and not item.disabled and item.pressed.has_connections():
 			links.erase(item.text)

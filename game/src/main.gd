@@ -789,8 +789,7 @@ func about():
 	screen("about",settings)
 	ui.heading("About",settings)
 	ui.panel(285,159,710,402,NAVY)
-	ui.wordmark(186,318)
-	ui.text("Version "+str(ProjectSettings.get_setting("application/config/version")),323,258,634,38,21)
+	ui.wordmark(194,390)
 	var hint=ui.text("Open the game website in your browser",323,309,634,37,19,"#aceeff")
 	ui.button(WEBSITE,343,354,594,64,func():
 		if OS.shell_open(WEBSITE) != OK:
