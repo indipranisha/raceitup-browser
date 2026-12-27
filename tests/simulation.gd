@@ -711,7 +711,7 @@ func test_089():
 	r.shield=1
 	check(not r.open_lane(t),"no new weave during protection")
 	for id in Run.Spec.FILES.size():
-		for view in 4:
+		for view in Run.VIEWS.size():
 			r=Run.new(Profile.DEFAULTS,4,2,true,0,20,id)
 			r.start=0
 			r.opts.view=view
@@ -762,7 +762,92 @@ func test_089():
 		damage.append(100-r.health)
 	check(damage[0]>damage[1] and damage[1]>=8,"mass affects non-fatal bumper damage")
 
+func test_094():
+	var r=test_run()
+	# 75 cycles, visible at either phase of a 30 FPS presentation.
+	for phase in 2:
+		var bright=0
+		var last=false
+		for step in 150:
+			r.shield=300-step*2-phase
+			var lit=r.shield_fade()>.4
+			if lit and not last: bright+=1
+			last=lit
+		check(bright==75,"body blink cadence at 30 fps")
+	r.opts.reduced=true
+	r.shield=300
+	var steady=r.shield_fade()
+	r.shield=2
+	check(steady>0. and r.shield_fade()==steady,"steady reduced body")
+	r.shield=0
+	check(r.shield_fade()==0.,"fade ends on expiry")
+	r=test_run()
+	var mover={"model":1,"lane":0,"to":1,"x":-1.75,"turn":91,"back":true,"v":20.,"gap":100.,"pass":false,"d":145.}
+	var blocker=mover.duplicate()
+	blocker.turn=0
+	blocker.x=-5.25
+	blocker.d=176.
+	r.traffic=[mover,blocker]
+	ticks(r,1)
+	check(mover.turn==0 and mover.lane==1 and mover.x==-1.75,"cancel return if gap closes during second signal")
+	r.speed=270.
+	r.base=210.
+	mover.d=250.
+	blocker.d=302.
+	check(not r.open_lane(mover),"full-speed stagger includes a lane change")
+	blocker.d=355.
+	check(r.open_lane(mover),"no blanket ban on safe lane changes")
+	# A squeeze cannot push the player through the other rival.
+	r=Run.new(Profile.DEFAULTS,4,0,true,0,88)
+	r.speed=121.
+	r.x=-3.5
+	r.prev_x=r.x
+	var left=r.traffic[0]
+	var right=r.traffic[1]
+	r.traffic=[left,right]
+	for car in r.traffic:
+		car.d=0.
+		car.old_d=0.
+		car.v=12.
+		car.x=r.x+(-1.75 if car==left else 1.96)
+		car.old_x=car.x
+	r.resolve_contacts(.56)
+	check(r.x< -3.42 and left.x< -5.25 and r.health>0 and r.health<100,"squeeze shares separation")
+	# Ring traffic must brake through the angle wrap, in either direction.
+	for sign_dir in [-1.,1.]:
+		r=Run.new(Profile.DEFAULTS,4,5,true,0,20)
+		var tour=r.tour
+		var follower=tour.vehicles[0]
+		var leader=tour.vehicles[1]
+		tour.vehicles=[leader,follower]
+		for car in tour.vehicles:
+			car.v=sign_dir*20.
+			car.orbit=sign_dir*(PI+(.012 if car==leader else -.012))
+			car.pos=tour.radial(car.orbit)*(tour.R-1.75*sign_dir)
+		tour.resolve_traffic(r,0.)
+		check(absf(follower.velocity)<3. and absf(leader.velocity)==20.,"ring queue across seam")
+	for swap in [false,true]:
+		r=Run.new(Profile.DEFAULTS,4,5,true,0,20,6)
+		var tour=r.tour
+		r.speed=270.
+		r.base=210.
+		tour.yaw=0.
+		tour.before=Vector2(tour.R+1.75,0.)
+		tour.pos=tour.before+Vector2(0.,-1.25)
+		var nose=tour.vehicles[0]
+		var side=tour.vehicles[1]
+		nose.v=-24.
+		nose.orbit=6./tour.R
+		nose.pos=tour.radial(nose.orbit)*(tour.R+1.75)
+		side.v=15.
+		side.orbit=0.
+		side.pos=tour.before-Vector2(1.87,0.)
+		tour.vehicles=[nose,side] if swap else [side,nose]
+		tour.resolve_traffic(r,1.25)
+		check(r.health==0 and r.stats.hits==1 and r.stats.passes==0 and tour.pos.y> -1.25,"tour frontal priority and impact clamp")
+
 func _initialize():
+	test_094()
 	test_089()
 	test_handling()
 	test_impulses()

@@ -4,6 +4,8 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+In **0.9.4**, you can retry a failed save or continue with changes held for the session. A later successful save includes those changes. Keep this tab open until the save succeeds. Traffic allows more room at speed, rechecks lane changes and handles simultaneous contacts in World Tour.
+
 Version **0.9.3** shares the [desktop release](https://github.com/indipranisha/RaceItUp/releases/tag/v0.9.3) gameplay updates. Hold Shift with W or Up for Nitrox. Traffic assistance pauses boost when needed and resumes it once the road clears.
 
 Press **V** or tap the camera button to cycle through Chase, Cockpit, Bonnet, Bumper and Far Chase. The new high view gives you a wider look down the road. In World Tour, try the four pink crossings on the minimap. Each turns green and adds 250 points the first time you cross its midpoint.
@@ -43,7 +45,7 @@ Audio uses Godot's browser backend. Saves and uploaded pictures stay in this bro
 
 From Home, open **Settings → Posters** to see which designs are on the road. The six optional designs have individual switches. Uploaded pictures join the rotation automatically and use their own ten slots. These choices stay in the current browser profile.
 
-After a repair, a highlight flickers on the body and the paint fades twice per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
+After a repair, the body finish blinks 15 times per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
 
 ## Build
 

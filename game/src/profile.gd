@@ -11,6 +11,9 @@ var recent_key=""
 func _init(location="",legacy="user://profile.json"):
 	file = location if location else Paths.data_dir().path_join("profile.json")
 	if OS.has_feature("web"):
+		if not location and not OS.is_userfs_persistent():
+			read_only=true
+			warning="Browser storage is unavailable"
 		data.options.graphics=1
 		data.options.blur=false
 		data.options.mirror=false
@@ -290,5 +293,6 @@ func record(r):
 				record_set[metric] = {"value":value,"metres":result.metres,"hits":r.stats.hits,"date":Time.get_date_string_from_system(),"car":Car.TYPES[r.model]}
 		record_set.last = result
 		data.records[key] = record_set
-	save()
-	return improved
+	# Keep the new record in memory even if storage is temporarily unavailable.
+	# Retrying saves the same state without evaluating personal bests twice.
+	return {"saved":save(),"wins":improved}

@@ -502,11 +502,32 @@ func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile and page!="closing":
 		shutdown()
 
+# A failed write pauses the transition. The same record is kept for retry,
+# including its original time, stamp and personal-best calculation.
+func save_failed(next,quitting=false):
+	screen("save_failed")
+	ui.panel(0,0,1280,720,"#071728cc",0)
+	ui.panel(198,154,884,412,NAVY,24)
+	ui.text("Progress not saved",218,180,844,76,40)
+	var reason=ui.text(profile.warning,218,266,844,50,23,GOLD)
+	ui.text("Quitting now will lose unsaved changes." if quitting else "Your changes are still here until you quit.",218,320,844,53,23)
+	ui.focus_first=ui.button("Try again",251,402,345,78,func():
+		if profile.save(): next.call()
+		else: reason.text=profile.warning+" • Still not saved"
+	,GREEN)
+	ui.button("Quit without saving" if quitting else "Continue unsaved",625,402,401,78,next,RED if quitting else BLUE)
+
 func shutdown():
 	if page=="closing": return
 	if profile:
-		if run: profile.record(run)
-		else: profile.save()
+		var saved=profile.record(run).saved if run else profile.save()
+		if not saved:
+			save_failed(finish_shutdown,true)
+			return
+	await finish_shutdown()
+
+func finish_shutdown():
+	if page=="closing": return
 	page="closing"
 	sound.shutdown()
 	await sound.drain()
@@ -644,7 +665,12 @@ func confirm(action):
 	ui.button("Leave",661,350,380,88,leave.bind(action),RED)
 
 func leave(action):
-	profile.record(run)
+	if not profile.record(run).saved:
+		save_failed(finish_leave.bind(action))
+		return
+	finish_leave(action)
+
+func finish_leave(action):
 	select_recent()
 	run = null
 	world.mirror.free()
@@ -655,16 +681,24 @@ func leave(action):
 	action.call()
 
 func results():
-	var wins = profile.record(run)
+	var earned=not data.stamps.has(Run.stamp(tier,route))
+	var outcome=profile.record(run)
+	if not outcome.saved:
+		save_failed(show_results.bind(outcome.wins,earned))
+		return
+	show_results(outcome.wins,earned)
+
+func show_results(wins,earned):
 	select_recent()
 	var result = run.result()
 	run = null
 	world.mirror.free()
 	screen("results",home)
 	speak("New personal best!" if wins else "Great drive!")
-	var completed = profile.count(tier)==Run.COURSES.size()
+	var completed = earned and profile.count(tier)==Run.COURSES.size()
 	sound.fx("level" if completed else "stamp")
-	ui.heading("Champion!" if completed and tier==4 else ("Level cleared!" if completed else "Map cleared!"),home)
+	var title="Champion!" if completed and tier==4 else ("Level cleared!" if completed else "Map cleared!")
+	ui.heading("Drive complete • Unsaved" if profile.warning else title,home)
 	var reward=Collection.Art.CUP if wins else route
 	var panel=Collection.face(ui,reward,128,129,311,377,true)
 	if not opts.reduced: Collection.shine(panel)
@@ -772,7 +806,12 @@ func toggle(key):
 	if key in ["voice","mute"] and (not opts.voice or opts.mute): DisplayServer.tts_stop()
 	settings()
 func settings_back():
-	profile.save()
+	if not profile.save():
+		save_failed(close_settings)
+		return
+	close_settings()
+
+func close_settings():
 	if run: pause()
 	elif prev_page=="maps": maps()
 	else: home()

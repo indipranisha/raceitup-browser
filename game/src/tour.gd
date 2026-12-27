@@ -221,54 +221,7 @@ func drive(r,dz,turn):
 	if not crossing and absf(pos.length()-target)<6.5:
 		safe=radial(angle(pos))*(target-5.25)
 		safe_yaw=angle(pos)
-	for t in vehicles:
-		t.before=t.pos
-		# Brake behind a stopped car on the same carriageway. A player
-		# reversing into traffic can still make contact with a bumper.
-		r.settle(t)
-		t.velocity=t.v+t.get("surge",0.)
-		var travel=facing(t.orbit)*signf(t.v)
-		var lead=(before-t.before).dot(travel)
-		if lead>0. and lead<28. and travel.dot(facing(yaw))>.65 and absf(before.length()-t.before.length())<2.1:
-			var room=maxf(0.,lead-Spec.LENGTH[r.model]-Spec.LENGTH[t.model]-.32)
-			t.velocity=signf(t.v)*minf(absf(t.velocity),room*1.45)
-		t.orbit+=t.velocity*r.DT/R
-		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75)+t.get("drift",0.))
-		if r.shield>0 and r.shield<=r.HZ and shield_conflict(r,t):
-			move_clear(r,t)
-			continue
-		if t.pos.distance_squared_to(pos)>81:
-			t.pass=false
-			continue
-		var axis=facing(t.orbit-t.get("twist",0.))
-		var hit=Spec.sweep(t.before-before,t.pos-pos,facing(yaw),axis,r.model,t.model)
-		if hit>=0:
-			if r.shield:
-				move_clear(r,t)
-				continue
-			t.pass=true
-			var delta=(t.before-before).lerp(t.pos-pos,hit)
-			var right=radial(t.orbit)
-			var scrape=r.touch_car(t,delta,facing(yaw),axis,right)
-			if scrape and not r.recovery:
-				var side=signf(delta.dot(right))
-				var clearance=Spec.side_span(facing(yaw),axis,r.model,t.model)
-				pos-=right*side*maxf(0.,clearance-(t.pos-pos).dot(right)*side)
-				continue
-			var fraction=maxf(0.,hit-.001)
-			pos=before.lerp(pos,fraction)
-			r.trim_travel(dz*(1.-fraction))
-			# A car crossing our path must also stop at contact. If it
-			# is already driving away, allow it to open a gap.
-			if r.recovery or (t.pos-t.before).dot(delta)<0.:
-				t.pos=t.before.lerp(t.pos,fraction)
-				t.orbit=angle(t.pos)
-			return
-		if not t.pass and (t.before-before).dot(axis)*(t.pos-pos).dot(axis)<=0:
-			t.pass=true
-			if not r.shield and dz>0 and absf((t.pos-pos).dot(axis.orthogonal()))<Spec.WIDTH[t.model]+Spec.WIDTH[r.model]+0.75:
-				r.stats.passes+=1
-				r.events.append("pass")
+	if resolve_traffic(r,dz): return
 	if not seen.has(region):
 		seen[region]=true
 		if seen.size()==10: announce("All ten places!")
@@ -290,3 +243,77 @@ func drive(r,dz,turn):
 			gate_time=0
 			announce("World circuit!")
 			r.events.append("level")
+
+# Move every vehicle before resolving impacts. A side brush cannot hide a
+# simultaneous head-on impact, or award a near miss on the same tick.
+func resolve_traffic(r,dz):
+	var heading=facing(yaw)
+	var best=2.
+	var target
+	var best_axis
+	var graze=false
+	var passes=0
+	for t in vehicles:
+		t.before=t.pos
+		r.settle(t)
+		t.velocity=t.v+t.get("surge",0.)
+		var travel=facing(t.orbit)*signf(t.v)
+		var lead=(before-t.before).dot(travel)
+		if lead>0. and lead<28. and travel.dot(heading)>.65 and absf(before.length()-t.before.length())<2.1:
+			var room=maxf(0.,lead-Spec.LENGTH[r.model]-Spec.LENGTH[t.model]-.32)
+			t.velocity=signf(t.v)*minf(absf(t.velocity),room*1.45)
+		# Use the arc gap across the zero-angle seam. Followers slow down
+		# for queued traffic even when the player is on a different ring.
+		for ahead in vehicles:
+			if is_same(t,ahead) or signf(t.v)!=signf(ahead.v): continue
+			var gap=angle_difference(t.orbit,ahead.orbit)*R*signf(t.v)
+			if gap<=0. or gap>65.: continue
+			var space=gap-Spec.LENGTH[t.model]-Spec.LENGTH[ahead.model]-4.
+			t.velocity=signf(t.v)*minf(absf(t.velocity),maxf(0.,space*.85))
+	for t in vehicles:
+		t.orbit+=t.velocity*r.DT/R
+		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75)+t.get("drift",0.))
+		if r.shield>0 and r.shield<=r.HZ and shield_conflict(r,t):
+			move_clear(r,t)
+			continue
+		if t.pos.distance_squared_to(pos)>81:
+			t.pass=false
+			continue
+		var axis=facing(t.orbit-t.get("twist",0.))
+		var old=t.before-before
+		var now=t.pos-pos
+		var hit=Spec.sweep(old,now,heading,axis,r.model,t.model)
+		if hit>=0:
+			if r.shield:
+				move_clear(r,t)
+				continue
+			t.pass=true
+			var side=r.is_graze(old.lerp(now,hit),heading,axis,t.model)
+			if hit==0. and not side and old.dot(heading)*(now-old).dot(heading)>0.: continue
+			if best>1. or (graze and not side) or (side==graze and hit<best):
+				best=hit
+				target=t
+				best_axis=axis
+				graze=side
+		elif not t.pass and old.dot(axis)*now.dot(axis)<=0:
+			t.pass=true
+			if not r.shield and dz>0 and absf(now.dot(axis.orthogonal()))<Spec.WIDTH[t.model]+Spec.WIDTH[r.model]+.75:
+				passes+=1
+	if best>1.:
+		r.stats.passes+=passes
+		for i in passes: r.events.append("pass")
+		return false
+	var delta=(target.before-before).lerp(target.pos-pos,best)
+	var right=radial(target.orbit)
+	if r.touch_car(target,delta,heading,best_axis,right) and not r.recovery:
+		var side=signf(delta.dot(right))
+		var clearance=Spec.side_span(heading,best_axis,r.model,target.model)
+		pos-=right*side*maxf(0.,clearance-(target.pos-pos).dot(right)*side)
+		return false
+	var fraction=maxf(0.,best-.001)
+	pos=before.lerp(pos,fraction)
+	r.trim_travel(dz*(1.-fraction))
+	if r.recovery or (target.pos-target.before).dot(delta)<0.:
+		target.pos=target.before.lerp(target.pos,fraction)
+		target.orbit=angle(target.pos)
+	return true

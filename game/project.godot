@@ -16,7 +16,7 @@ General/channel_count=128
 [application]
 
 config/name="RaceItUp"
-config/version="0.9.3"
+config/version="0.9.4"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4")
 boot_splash/bg_color=Color(0, 0, 0, 0)

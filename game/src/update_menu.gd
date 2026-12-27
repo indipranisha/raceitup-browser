@@ -13,7 +13,7 @@ func setup(game):
 	ui=game.ui
 	add_child(service)
 	service.changed.connect(refresh)
-	service.restart.connect(game.shutdown)
+	service.restart.connect(game.finish_shutdown)
 	if not game.smoke and not OS.has_feature("web"): service.start.call_deferred()
 
 func button():

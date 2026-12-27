@@ -499,14 +499,16 @@ func recycle(t):
 	var d = rng.randf_range(171,187)
 	if route in [1,2,4] and sin((distance+d)/48.0)>0.48: d+=42
 	if lane<2 and speed<12: d = -d
-	# Keep reserve space behind any projected conflict instead of stacking vehicles.
-	for attempt in 8:
+	# Reserve the player's lane-change distance even when traffic is
+	# recycled during a full-speed run or a crowded respawn.
+	var spacing=traffic_spacing(lane<2)
+	for attempt in traffic.size()+1:
 		var blocked=false
 		for other in traffic:
 			if is_same(other,t) or (other.lane<2)!=(lane<2): continue
-			if absf(other.d-d)<40.0: blocked=true
+			if absf(other.d-d)<spacing: blocked=true
 		if not blocked: break
-		d+=signf(d)*41.0
+		d+=signf(d)*(spacing+1.)
 	t.d = d
 	t.old_d=d
 	t.old_x=LANES[lane]
@@ -524,12 +526,12 @@ func boosted_speed(normal,power):
 	return normal+BOOST_KMH*power*maxf(0.0,normal)/CAPS[level]
 
 # A signalling vehicle already reserves its destination for assisted braking.
-func approaching_lane(t):
+func approaching_lane(t,offset=0.):
 	var margin=Spec.WIDTH[model]+Spec.WIDTH[t.get("model",0)]+.34
-	if absf(t.x-x)<margin: return true
+	if absf(t.x-x-offset)<margin: return true
 	if not t.turn: return false
 	var destination=LANES[t.lane if t.back and t.turn<=150 else t.to]
-	return x>=minf(t.x,destination)-margin and x<=maxf(t.x,destination)+margin
+	return x+offset>=minf(t.x,destination)-margin and x+offset<=maxf(t.x,destination)+margin
 
 # Anticipate the first unprotected second, including a move across the road.
 # Keep unrelated traffic in place so the road does not empty on respawn.
@@ -537,8 +539,18 @@ func shield_conflict(t):
 	if not shield or shield>HZ: return false
 	var closing=speed/3.6-t.velocity
 	var buffer=Spec.LENGTH[model]+Spec.LENGTH[t.get("model",0)]+1.
-	if absf(t.d)>buffer and (t.d*closing<=0. or absf(t.d)>buffer+absf(closing)): return false
-	return approaching_lane(t)
+	# A driver may still be accelerating and steering as protection ends.
+	var gain=ACCEL_KMH_S[level]/7.2 if throttle else 0.
+	if t.d>buffer+maxf(0.,closing+gain) or t.d< -buffer+minf(0.,closing): return false
+	if approaching_lane(t): return true
+	var horizon=clampf((absf(t.d)-buffer)/maxf(1.,absf(closing)),0.,1.)
+	return approaching_lane(t,clampf(chassis.lateral*horizon,-3.5,3.5))
+
+func traffic_spacing(forward):
+	# Include bumper lengths and time to clear one lane at current speed.
+	var pace=maxf(0.,speed/3.6)
+	if not forward: pace+=TRAFFIC_KMH[level]/3.6
+	return maxf(40.,pace*.8+6.)
 
 func room_to_change(t,preview):
 	# Bound average speed over the warning interval, assuming full throttle
@@ -560,8 +572,11 @@ func open_lane(t,preview=0.):
 		if other.turn: return false
 		if (other.lane<2)!=(t.lane<2): continue
 		var initial=other.d-t.d
-		var final=initial+(other.get("velocity",other.v)-t.get("velocity",t.v))*(preview if preview>0 else 5.0)
-		if initial*final<=0 or minf(absf(initial),absf(final))<30: return false
+		var horizon=preview if preview>0 else 5.0
+		var final=initial+(other.get("velocity",other.v)-t.get("velocity",t.v))*horizon
+		# Reserve both lanes through the entire move, even for a long
+		# vehicle. A gap at the signal alone is insufficient.
+		if initial*final<=0 or minf(absf(initial),absf(final))<traffic_spacing(t.lane<2): return false
 	return true
 
 func indicator(t):
@@ -585,11 +600,11 @@ func update_traffic(dz,tick_fraction=1.):
 		for ahead in traffic:
 			if is_same(ahead,t) or signf(ahead.v)!=signf(t.v): continue
 			var lead=(ahead.d-t.d)*signf(t.v)
-			if lead<=0 or lead>64: continue
+			if lead<=0 or lead>110: continue
 			# Stagger BOTH lanes. Keep space for a boosted player to
 			# change lanes, even behind a slower or stopped lead vehicle.
 			# At 270 km/h allow a full lane change plus steering response.
-			var gap=maxf(39.,speed/3.6*.8) if t.v>0 else 26.0
+			var gap=traffic_spacing(t.v>0)
 			if Handling.ELEVATION[route]>1.: gap+=10.*smoothstep(.06,.8,sin((distance+t.d)/48.))
 			var pace=absf(ahead.get("velocity",ahead.v))
 			velocity=signf(t.v)*minf(absf(velocity),maxf(0,pace+(lead-gap)*0.85))
@@ -615,9 +630,9 @@ func update_traffic(dz,tick_fraction=1.):
 				planned = lerpf(LANES[t.lane],LANES[t.to],a)
 				# Never start the return swing across an approaching car.
 				# If the player caught up, stay in the new lane instead.
-				if t.back and t.turn==150 and not open_lane(t,2.5):
+				if t.back and t.turn>=90 and t.turn<=150 and not open_lane(t,t.turn*DT):
 					t.back=false
-				if not t.back and t.turn==150:
+				if not t.back and t.turn<=150:
 					t.lane=t.to
 					t.turn=0
 		t.x=clampf(planned+t.get("drift",0.),-7.25,7.25)
@@ -685,8 +700,24 @@ func resolve_contacts(dz):
 			var sign_side=signf(offset.dot(right))
 			var push=maxf(0.,clearance-sign_side*sep.dot(right))/right.x
 			var goal=x-sign_side*push
-			x=clampf(goal,-7.25,7.25)
-			target.x+=x-goal
+			# When pinned, share separation with the rival instead of
+			# pushing the driver through a second car on the opposite side.
+			var bound=-sign_side*7.25
+			for other in traffic:
+				if is_same(other,target) or (other.x-x)*sign_side>=0.: continue
+				var oid=int(other.get("model",0))
+				if absf(other.d)>Spec.LENGTH[model]+Spec.LENGTH[oid]+.5: continue
+				var axis=Spec.heading(distance+other.d,route).rotated(-other.get("twist",0.))
+				var separation=Vector2(other.x-x+Spec.curve(distance+other.d,route)-Spec.curve(distance,route),other.d)
+				var free=-sign_side*separation.dot(Vector2(axis.y,-axis.x))-Spec.side_span(forward,axis,model,oid)
+				var limit=x-sign_side*maxf(0.,free)/axis.y
+				bound=maxf(bound,limit) if sign_side>0 else minf(bound,limit)
+			x=maxf(goal,bound) if sign_side>0 else minf(goal,bound)
+			var recoil=x-goal
+			target.x+=recoil
+			if recoil:
+				target.drift=target.get("drift",0.)+recoil
+				target.merge({"push":0.,"surge":0.,"twist":0.})
 			return
 		# Stop at the contact point even when the total approach is more
 		# than a metre per tick. Only a wreck freezes the simulation.
@@ -707,15 +738,15 @@ func resolve_contacts(dz):
 func protection_strength():
 	if shield<=0: return 0.0
 	if opts.reduced: return .55
-	# Four fixed ticks per blink. Only the paint highlight uses this phase.
+	# Four fixed ticks per blink. The glint follows the same clock as the body.
 	return .5+.5*cos(TAU*15.0*shield/HZ)
 
-# Use a much slower envelope for body transparency than for the tiny glint.
-# Derive both from simulation time so pausing and changing view keep the phase.
+# Two ticks per phase keep the blink visible on either 30 fps frame
+# alignment. Only vary part of the paint coverage, never flash the scene.
 func shield_fade():
 	if shield<=0: return 0.
 	if opts.reduced: return .35
-	return .5-.5*cos(TAU*2.*shield/HZ)
+	return .64 if (SHIELD_TICKS-shield)%4<2 else .08
 
 func progress_m():
 	return path if roam else clampf(distance,0.0,finish_m)
