@@ -49,7 +49,7 @@ def probe(script, *args):
         raise SystemExit("Audio shutdown check failed")
     if script == "native_audio":
         print(*[line for line in text.splitlines() if "Native " in line])
-        if (text.count("Native views 4 on") != 2 or "route Candy Circuit" not in text
+        if (text.count("Native views 5 on") != 2 or "route Candy Circuit" not in text
                 or "Native mixer FMOD tracks 20 failures 0" not in text
                 or "SHADER ERROR" in text or "ObjectDB instances leaked" in text):
             print(text[-2500:])

@@ -33,7 +33,7 @@ def build(m, style, spec, palette):
     belt = 1.045 if suv else .936
     roof = height-(.054 if suv else 0)
     corner = .38
-    n = 32
+    n = 40
 
     def grid(rows, material, closed=False):
         cols = len(rows[0])
@@ -68,11 +68,11 @@ def build(m, style, spec, palette):
         return sign*(half-.064*u*u-(corner-.064)*(1-sqrt(max(0., 1-u**6))))
 
     def deck(z):
-        return belt-(.18 if suv else .148)*ease(-.80, -half, z)+.056*ease(-.40, 1.72, z)-.046*ease(1.85, half, z)
+        return belt-(.18 if suv else .162)*ease(-.80, -half, z)+(.056 if suv else .075)*ease(-.40, 1.72, z)-.046*ease(1.85, half, z)
 
     def flank(z, f):
         muscle = exp(-((z-front)/.45)**2)+exp(-((z-rear)/.48)**2)
-        return (1-.025*(1-f)**2+.017*muscle-.022*exp(-((f-.28)/.17)**2)
+        return (1-.025*(1-f)**2+(.015 if suv else .012)*muscle-.022*exp(-((f-.28)/.17)**2)
                 +.009*exp(-((f-.81)/.052)**2)-.016*ease(.81, 1., f))
 
     # Painted envelope. Each ring carries a true shoulder and rolled lower return.
@@ -219,8 +219,8 @@ def build(m, style, spec, palette):
         for j in range(53):
             u=sin(pi*(j/52-.5))
             roll=1-.75*abs(u)**16
-            wing.append([(.716*u,roof-.066+(dy+.066)*roll-.052*u*u-.034*u**8,
-                        1.60+(z-1.60)*(1-.19*u*u-.34*u**12)-.053*u*u) for z,dy in sections])
+            wing.append([(.731*u,roof-.066+(dy+.066)*roll-.057*u*u-.053*u**8,
+                        1.60+(z-1.60)*(1-.24*u*u-.25*u**8)-.053*u*u) for z,dy in sections])
         grid(wing,lambda j,i: paint if i<15 else black,True)
         for end in (wing[0],wing[-1]):
             m.add(end,[tuple(range(len(end)))],black)
@@ -284,6 +284,8 @@ def build(m, style, spec, palette):
             panel([(x-.028,.295),(x+.028,.295),(x+.022,.248),(x-.022,.248)],1,black,.03,.09,2)
         for sign in (-1,1):
             trim([(sign*x,y) for x,y in [(.408,.389),(.484,.406),(.528,.593),(.548,.763),(.55,.955)]],1,.0025,black,.001)
+        # Slim chrome reveal beneath the recessed rear garnish.
+        trim([(-.474,.77),(-.288,.759),(0,.764),(.288,.759),(.474,.77)],1,.005,chrome,.021)
         # Raised model lettering on the sculpted band below the emblem.
         letters=[
             [[(.034,.04),(0,.04),(0,0),(.034,0)]],
@@ -332,6 +334,8 @@ def build(m, style, spec, palette):
             trim(mirror_pts(case+[case[0]]),-1,.006,black,.024)
             for x,y in [(.578,.669),(.696,.66),(.591,.562)]:
                 bezel(x,y,.056,.047,.025)
+                # Curved projector highlights inside the machined seats.
+                trim(mirror_pts([(x-.027,y+.014),(x,y+.023),(x+.023,y+.016)]),-1,.004,led,.039)
             panel(mirror_pts([(.647,.596),(.712,.6),(.724,.575),(.697,.544),(.644,.546)]),-1,chrome,.025)
             for i in range(4):
                 trim(mirror_pts([(.648,.55+.012*i),(.695+.005*i,.552+.012*i)]),-1,.003,black,.031)
@@ -355,6 +359,9 @@ def build(m, style, spec, palette):
                 x=.616+j*.022
                 trim(mirror_pts([(x,.754),(x+.011,.786)]),1,.003,black,.037)
             trim(mirror_pts([(.55,.946),(.55,.86),(.555,.805)]),1,.0026,black,.032)
+            for i in range(6):
+                x=.58+i*.038
+                trim(mirror_pts([(x,.864),(x+.015,.896)]),1,.0025,black,.026)
             # Fold the outer lens back along the shoulder.
             shoulder=curve([(.857,.889,face_z(.857,1)+.031),(.878,.89,face_z(.878,1)+.03),
                             (.895,.896,1.845),(.90,.9,1.788),(.88,.907,1.704)])
@@ -368,7 +375,12 @@ def build(m, style, spec, palette):
             lamp=[(.372,.647),(.473,.707),(.707,.742),(.793,.715),(.73,.572),(.585,.549),(.427,.563)]
             panel(mirror_pts(lamp),-1,black,.02)
             trim(mirror_pts(lamp+[lamp[0]]),-1,.009,chrome,.029)
-            for x,y,r in [(.49,.62,.048),(.622,.643,.067)]: optic(x,y,r)
+            for x,y,r in [(.49,.62,.048),(.622,.643,.067)]:
+                optic(x,y,r)
+                trim(mirror_pts([(x-r,y+.009),(x,y+r),(x+r,y+.009)]),-1,.004,led,.046)
+            # Separate the deck lid from the rear quarter and wrap the light bar.
+            trim(mirror_pts([(.414,.962),(.428,.836),(.484,.683),(.479,.538),(.433,.464),(.26,.454),(0,.454)]),1,.0026,black,.006)
+            trim(mirror_pts([(.469,.824),(.59,.836),(.718,.855),(.783,.872)]),1,.007,chrome,.039)
             trim(mirror_pts([(.71,.593),(.743,.655),(.749,.698)]),-1,.013,amber,.038)
             trim(mirror_pts([(.462,.571),(.62,.564),(.707,.582)]),-1,.008,led,.047)
             tail=[(.388,.837),(.61,.866),(.787,.891),(.79,.767),(.708,.67),(.541,.665),(.425,.726)]

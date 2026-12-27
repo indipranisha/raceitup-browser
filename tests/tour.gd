@@ -50,7 +50,7 @@ func test():
 		check(t.region==id and game.world.cam.global_transform.is_finite(),"zone %d"%id)
 		RenderingServer.force_draw(false)
 		root.get_texture().get_image().save_png(output+"/zone%d.png"%id)
-	for view in 4:
+	for view in 5:
 		game.drive_view=view
 		await process_frame
 		check(game.world.cockpit.visible==(view==1),"tour view")

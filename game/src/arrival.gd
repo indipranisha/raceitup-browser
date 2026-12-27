@@ -25,6 +25,7 @@ func finish():
 	if is_instance_valid(car):
 		car.position=end_pos
 		car.rotation.y=heading
+		car.rotation.x=0
 		car.roll(0,0)
 	set_process(false)
 	queue_free()
@@ -35,6 +36,9 @@ func _process(dt):
 	var travel=1.0-pow(1.0-t,2.35)
 	car.position=start_pos.lerp(end_pos,travel)
 	car.rotation.y=heading+.065*sin(PI*travel)
+	# Pitch into the stop, then damp the small rebound.
+	var settle=maxf(0.,age-1.19)
+	car.rotation.x=-.012*sin(PI*t)+.009*sin(12.*settle)*exp(-5.*settle)
 	car.roll(travel*5.8-distance,.17*sin(PI*travel))
 	distance=travel*5.8
 	queue_redraw()

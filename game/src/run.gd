@@ -25,6 +25,7 @@ const FULL_SPEED = 300 # Dial range and unrestricted setting, above the 270 km/h
 const LIMITS=[35,45,55,65,75,90,105,120,FULL_SPEED]
 const CRUISE = [35,42,56,63,77]
 const LANES = [-5.25,-1.75,1.75,5.25]
+const VIEWS = ["Chase","Cockpit","Bonnet","Bumper","Far Chase"]
 const MAPS = ["Sunny Coast","Orchard Hills","Pine Valley","Rainbow Town","Snowcap Pass","World Tour","Candy Circuit","Car World"]
 # Index 5 belongs to the open world in previous saves.
 const COURSES=[0,1,2,3,4,6,7]

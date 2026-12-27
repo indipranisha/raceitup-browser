@@ -25,7 +25,7 @@ func check_frames(route):
 	drive.start=0
 	world.driving(load("res://src/car.gd").design(0),drive,mirror)
 	var frames=[]
-	for view in 4:
+	for view in 5:
 		for i in 4:
 			drive.step(true,false,0,false,false)
 			world.draw_race(drive,view,1.0/60)

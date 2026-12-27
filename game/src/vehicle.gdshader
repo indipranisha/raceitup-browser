@@ -430,6 +430,26 @@ void fragment(){
 			emission+=vec3(.86,.935,1.)*shine*(wide+gloss)*(.62+fresnel);
 		}
 	}
+	// Body-space highlights move with the camera. Avoid screen reads and
+	// reflection probes on traffic. Scuff marks stay on the struck panel.
+	if(player){
+		vec3 reflection=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(NORMAL));
+		float grazing=pow(1.-clamp(dot(normalize(NORMAL),VIEW),0.,1.),3.);
+		if(window){
+			float skyband=smoothstep(-.08,.35,reflection.y);
+			emission+=mix(vec3(.005,.008,.014),vec3(.105,.149,.19),skyband)*(.19+.68*grazing);
+			rough=mix(rough,.104,.57);
+		}else if(coat>.35){
+			float line=abs(reflection.y-.22+.07*reflection.x);
+			emission+=vec3(.099,.117,.14)*(.22+grazing)*(1.-smoothstep(.008,.081,line))*(1.-finish);
+			if(panel_damage>.001){
+				float cuts=smoothstep(.79,.99,sin(732.*y+8.*sin(5.*z)+1.7*sin(82.*z)));
+				float nick=cuts*smoothstep(.01,.18,panel_damage);
+				base=mix(base,vec3(.34,.32,.3),nick*.82);
+				rough+=nick*.31;
+			}
+		}
+	}
 	ALBEDO=base*(1.-panel_damage);
 	NORMAL_MAP=texture(details,UV).rgb;
 	NORMAL_MAP_DEPTH=bespoke||window?0.0:0.24*(1.0-coat);

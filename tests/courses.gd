@@ -17,7 +17,7 @@ func _initialize():
 
 func exercise():
 	# Hosted software renderers still step the whole drive and check the
-	# same 56 images. Render the first and last tick of each camera change.
+	# same 70 images. Render the first and last tick of each camera change.
 	var sample_frames="--sample-frames" in OS.get_cmdline_user_args()
 	var world=World.new()
 	root.size=Vector2i(960,540)
@@ -38,9 +38,9 @@ func exercise():
 			r.lamps=not high
 			r.opts.reduced=not high
 			var signatures=[]
-			for view in 4:
+			for view in 5:
 				# Cross a group boundary in both directions, including a recycled lap.
-				r.distance=[19.,161.,559.,561.][view]
+				r.distance=[19.,161.,559.,561.,770.][view]
 				r.prev_distance=r.distance
 				r.base=90 if view!=3 else -12
 				for tick in 9:

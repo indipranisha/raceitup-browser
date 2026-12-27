@@ -24,7 +24,7 @@ func capture():
 		img.resize(384,216,Image.INTERPOLATE_LANCZOS)
 		img.save_jpg("res://assets/route%d.jpg"%i,0.93)
 		if i==0:
-			for view in 4:
+			for view in 5:
 				world.draw_race(race,view,0)
 				for frame in 3: await RenderingServer.frame_post_draw
 				var card=root.get_texture().get_image()

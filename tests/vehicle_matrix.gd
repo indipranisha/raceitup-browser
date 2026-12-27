@@ -66,7 +66,7 @@ func exercise():
 					var origin=world.car.to_global(Vector3(side*3,height,depth))
 					var panel=world.car.panel_at(origin,-world.car.global_basis.x*side)
 					check(panel==1+int(side>0)+2*half,"door selection %s %s %s"%[body,side,panel])
-			for view in 4:
+			for view in 5:
 				for frame in 4:
 					world.draw_race(r,view,1.0/60)
 					if RenderingServer.render_loop_enabled:
@@ -77,10 +77,10 @@ func exercise():
 				count+=1
 				check(world.cam.current and world.cam.global_transform.is_finite(),"camera pose")
 				check(world.cockpit.visible==(view==1) and world.hood.visible==(view==2),"camera layers")
-				check(world.car.shell.visible==(view==0) and world.car.wheels.size()==4,"shell and wheels")
+				check(world.car.shell.visible==(view in [0,4]) and world.car.wheels.size()==4,"shell and wheels")
 				check(world.car.lacquer.get_shader_parameter("brake") and world.car.beams[0].visible,"lights")
 				for plume in world.car.exhaust:
-					check(plume.visible==(view==0),"exhaust only in chase")
+					check(plume.visible==(view in [0,4]),"exhaust only in chase")
 				if view==1:
 					check(world.cockpit.grips.size()==2 and world.cockpit.gear.text=="4" and world.cockpit.display.text=="72","driver and console")
 					for pointer in world.cockpit.needles:
@@ -97,4 +97,4 @@ func exercise():
 	for suffix in ["",".bak"]:
 		if FileAccess.file_exists(storage+suffix): DirAccess.remove_absolute(storage+suffix)
 	print("NIGHT MATRIX ",count," combinations, ",failures," failures")
-	quit(1 if failures or count!=Car.TYPES.size()*12 else 0)
+	quit(1 if failures or count!=Car.TYPES.size()*15 else 0)

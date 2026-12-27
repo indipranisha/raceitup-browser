@@ -2,7 +2,7 @@ extends Control
 const UI=preload("ui.gd")
 const Car=preload("car.gd")
 const Run=preload("run.gd")
-const VIEWS=["Chase","Cockpit","Bonnet","Bumper"]
+const VIEWS=Run.VIEWS
 const DURATION=5.0
 const END=6.23
 signal chosen(slot,view,route,clock)
@@ -44,7 +44,7 @@ func build(ui,garage,environment,quiet,sound_node,seed_value):
 	title.reparent(self,false)
 	status=ui.text("Picking your car and view",140,117,1000,50,24,"#a6c7e9")
 	status.reparent(self,false)
-	for j in 4: shots.append(load("res://assets/camera%d.jpg"%j))
+	for j in VIEWS.size(): shots.append(load("res://assets/camera%d.jpg"%j))
 	for i in 2:
 		var stack=Control.new()
 		add_child(stack)
@@ -126,7 +126,7 @@ func build(ui,garage,environment,quiet,sound_node,seed_value):
 
 func shuffle_once():
 	slot=(slot+rng.randi_range(1,cars.size()-1))%cars.size() if slot>=0 else rng.randi_range(0,cars.size()-1)
-	view=(view+rng.randi_range(1,3))%4 if view>=0 else rng.randi_range(0,3)
+	view=(view+rng.randi_range(1,VIEWS.size()-1))%VIEWS.size() if view>=0 else rng.randi_range(0,VIEWS.size()-1)
 	changes+=1
 	deck[0].image.texture=previews[slot]
 	deck[0].caption.text=Car.TYPES[int(cars[slot].model)]

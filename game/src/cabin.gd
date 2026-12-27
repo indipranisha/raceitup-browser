@@ -19,6 +19,7 @@ var obsidian=S.paint("#080b10",0.28,0.32)
 var alloy=S.paint("#b0b6bf",0.23,0.78)
 var active=false
 var charge=[]
+var shift_lamps=[]
 
 func build(d):
 	var model=[0,1,2,3,4,3,0,3,1][int(d.model)]
@@ -34,7 +35,10 @@ func build(d):
 		finish.albedo_color=Color(["#ad8974","#ac8869","#ad8974","#704231","#c9af92"][model])
 		finish.uv1_triplanar=true
 		finish.uv1_scale=Vector3.ONE*0.97
-	var glow=S.paint(["#63e5ff","#ffbb71","#f79454","#84bfff","#76fbaa"][model],0.26,0.04,0.86)
+	var variant=int(d.model)
+	var hue=["#63e5ff","#ffbb71","#f79454","#84bfff","#76fbaa","#ff5941","#baff64","#ffcb82","#73e1ff"][variant]
+	leather.albedo_color=Color(["#262a31","#332b27","#303437","#282831","#363a42","#201f24","#191e23","#332925","#232935"][variant])
+	var glow=S.paint(hue,0.26,0.04,0.86)
 	# A restrained instrument fill illuminates hands and the wheel at night.
 	var fill=OmniLight3D.new()
 	fill.position=Vector3(-.16,-.12,-.29)
@@ -164,7 +168,24 @@ func build(d):
 	add_child(wheel)
 	wheel.position=Vector3(-.266,-.358,-.586)
 	wheel.rotation.x=-.39
-	var radius=[0.159,0.17,0.176,0.163,0.181][model]
+	var radius=[.159,.17,.176,.163,.181,.157,.149,.164,.169][variant]
+	# Contrasting stitched dash seam, milled door releases and a strip of
+	# shift lamps. Bake static hardware with the rest of the cockpit.
+	for side in [-1,1]:
+		var centre=Vector3(side*.755,-.366,-.818)
+		S.box(self,centre,Vector3(.205,.057,.047),obsidian,Vector3(0,side*.26,0))
+		S.box(self,centre+Vector3(0,.003,.028),Vector3(.158,.012,.012),alloy,Vector3(0,side*.26,0))
+	for j in 94:
+		S.box(self,Vector3((j-47)*.018,-.456,-.743),Vector3(.011,.0017,.001),accent)
+	if variant in [5,6,8]:
+		for side in [-1,1]:
+			S.box(wheel,Vector3(side*.118,.031,-.026),Vector3(.032,.093,.012),alloy,Vector3(0,0,side*.18))
+		for j in 9:
+			var lamp=S.box(wheel,Vector3((j-4)*.012,.044,.032),Vector3(.008,.004,.004),S.paint("#fd4931" if j>=7 else hue,.16,.15,1.35))
+			lamp.set_meta("keep",true)
+			shift_lamps.append(lamp)
+	if variant in [7,8]:
+		C.ring(wheel,Vector3.ZERO,radius+.018,radius+.020,finish,Vector3(PI/2,0,0))
 	C.ring(wheel,Vector3.ZERO,radius-0.018,radius+0.018,leather,Vector3(PI/2,0,0))
 	C.ring(wheel,Vector3.ZERO,radius-0.022,radius-0.018,alloy,Vector3(PI/2,0,0))
 	for k in 72:
@@ -240,7 +261,9 @@ static func isolate(node):
 func drive(r,dt):
 	for i in charge.size(): charge[i].visible=r.fuel>i*600
 	mirror_mount.visible=r.opts.mirror
-	wheel.rotation.z=-r.steer*.75
+	var lock_angle=-r.steer*.75
+	wheel.rotation.z=lerpf(wheel.rotation.z,lock_angle,1.-exp(-dt*26.)) if dt>0 and not r.opts.reduced else lock_angle
+	for j in shift_lamps.size(): shift_lamps[j].visible=r.rpm>2200+j*580
 	update_grips()
 	var speed=absf(r.speed)
 	revs=lerpf(revs,r.rpm,1.0-exp(-dt*16.0)) if dt>0 else r.rpm

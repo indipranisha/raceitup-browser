@@ -23,12 +23,15 @@ void fragment(){
 	float wobble=(noise2(vec2(t*3.-age*.43,side))-.5)*t*.37;
 	float r=abs(x+wobble);
 	float width=(.21+.29*sin(t*3.14))*(1.-.87*t);
+	// A train of pressure cells in the blue jet opens into a turbulent tail.
+	float cell=pow(.5+.5*cos(t*46.-1.7*n),3.)*(1.-smoothstep(.08,.61,t));
+	width*=.86+.31*cell;
 	float edge=r/max(.02,width)+(.5-n)*(.25+1.55*t);
 	float gas=(1.-smoothstep(.14,1.14,edge))*(1.-smoothstep(.45,1.,t+(n-.5)*.27));
 	float core=(1.-smoothstep(.1,.64,edge))*(1.-smoothstep(.0,.52,t));
 	vec3 heat=mix(vec3(.06,.33,1.),vec3(1.,.39,.035),smoothstep(.04,.35,t+.11*n));
 	heat=mix(heat,vec3(1.,.095,.004),smoothstep(.36,.8,t));
 	vec3 glow=vec3(.94,.21,.014)*exp(-4.*r-2.*t)*.45;
-	ALBEDO=(heat*gas*1.24+vec3(.83,.98,1.)*core*1.78+glow)*(.52+.48*power);
+	ALBEDO=(heat*gas*1.24+vec3(.83,.98,1.)*core*(1.37+1.8*cell)+glow)*(.52+.48*power);
 	ALPHA=smoothstep(0.,.16,power)*(1.-smoothstep(.8,1.,t));
 }

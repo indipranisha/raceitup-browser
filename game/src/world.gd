@@ -456,9 +456,10 @@ func draw_race(r,view,dt):
 	car.roll(dz*(1.+physics.spin),r.steer)
 	if physics.sampled: car.suspension(physics,movement)
 	car.lights(r.lamps,r.braking,0,r.speed<0)
+	var exterior=view==0 or view==4
 	for item in car.get_children():
-		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = view==0
-	car.afterburn(r.boost_power if view==0 and not r.recovery else 0.,r.elapsed,r.opts.reduced)
+		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = exterior
+	car.afterburn(r.boost_power if exterior and not r.recovery else 0.,r.elapsed,r.opts.reduced)
 	var protection=r.protection_strength()
 	car.lacquer.set_shader_parameter("protection",protection)
 	if view==2 and car.model!=4:
@@ -477,16 +478,16 @@ func draw_race(r,view,dt):
 	if blur.visible:
 		blur.material.set_shader_parameter("amount",smoothstep(.16,1.,motion)*.043+(.168*r.boost_power*smoothstep(.16,.56,motion)))
 		blur.material.set_shader_parameter("turn",turn)
-		blur.material.set_shader_parameter("camera",view)
-	var high = [2.45+(car.height-1.48)*0.73,car.height-0.13,car.hood+0.30,0.56][view]
-	var back = [7.12+car.length_z-2.04,0.12,-car.length_z*0.36,-car.length_z+0.06][view]
-	if r.tour and view==0:
+		blur.material.set_shader_parameter("camera",0 if exterior else view)
+	var high = [2.45+(car.height-1.48)*0.73,car.height-0.13,car.hood+0.30,0.56,4.38+.52*(car.height-1.48)][view]
+	var back = [7.12+car.length_z-2.04,0.12,-car.length_z*0.36,-car.length_z+0.06,9.55+car.length_z][view]
+	if r.tour and exterior:
 		high+=.52
 		back+=.42
 	cam.position = eye+(-tangent_now*back if r.tour else road_at(last-back))+Vector3.UP*high
-	cam.look_at(eye+Vector3.UP*[(1.45 if r.tour else .22),0.92,0.66,0.64][view]+tangent_now*(9 if view==0 else 16))
+	cam.look_at(eye+Vector3.UP*[(1.45 if r.tour else .22),0.92,0.66,0.64,.48][view]+tangent_now*(9 if view==0 else 16))
 	zoom = move_toward(zoom,(motion*6.0+(7.0*r.boost_power)) if not r.opts.reduced else 0,dt*19)
-	cam.fov = [64 if r.tour else 55,68,65,70][view]+zoom
+	cam.fov = [64 if r.tour else 55,68,65,70,62][view]+zoom
 	cockpit.visible=view==1
 	hood.visible=view==2
 	if view==2: hood.rotation.x=pitch*0.72

@@ -58,5 +58,5 @@ func _process(dt):
 	elapsed=0.0
 	mirror_frames=0
 	times.clear()
-	if view==4: quit()
+	if view==5: quit()
 	return false

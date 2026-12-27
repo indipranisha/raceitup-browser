@@ -295,6 +295,8 @@ func suspension(physics,motion):
 	for i in wheels.size():
 		var w=physics.wheels[i]
 		var pivot=wheels[i][0]
+		var tyre_flex=clampf(w.compression*.19,0.,radius*.037)*motion
+		pivot.scale=Vector3(1.+tyre_flex/radius*.38,1.-tyre_flex/radius,1.)
 		pivot.position.y=radius+(w.bump-w.compression)*motion
 		if w.z<0.: pivot.rotation.y=-w.angle
 

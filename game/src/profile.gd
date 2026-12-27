@@ -153,7 +153,7 @@ func valid(v):
 			if not val is bool: return false
 		elif allowed.has(key):
 			if not number(val) or not int(val) in allowed[key] or int(val)!=val: return false
-		elif not index_ok(val,3 if key in ["view","graphics"] else 100): return false
+		elif not index_ok(val,Run.VIEWS.size()-1 if key=="view" else (3 if key=="graphics" else 100)): return false
 	if v.has("player"):
 		if not v.player is String or v.player.length()>18 or not v.get("others") is Dictionary: return false
 		if not valid_scores(v): return false

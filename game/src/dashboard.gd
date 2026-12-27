@@ -160,7 +160,7 @@ func route_map():
 # The body contact is behind the eye in the three forward-facing views.
 # Continue a few fragments into the edge of the driver's field of view.
 func peripheral_sparks():
-	if view==0 or not road or road.shield: return
+	if view in [0,4] or not road or road.shield: return
 	var age=road.elapsed-road.scrape_tick
 	if age<0 or age>=road.SPARK_TICKS: return
 	var steady=road.opts.reduced
