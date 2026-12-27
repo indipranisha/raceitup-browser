@@ -308,7 +308,16 @@ func make_hud():
 	ui.button("",998,25,74,70,honk,NAVY,"sound")
 	hud.light = ui.button("",908,25,74,70,lights,NAVY,"lamp")
 	if run.roam:
-		hud.score=ui.text("",192,59,132,32,18,GOLD,2)
+		hud.score=ui.text("",192,59,106 if run.tour else 132,32,18,GOLD,2)
+		if run.tour:
+			# The web HUD font lacks the star glyph. Reuse the vinyl silhouette.
+			var star=TextureRect.new()
+			star.texture=Car.Vinyl.icon("★")
+			star.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			star.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			star.self_modulate=Color(GOLD)
+			star.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			hud.star=ui.place(star,303,64,22,22)
 	else:
 		hud.timer=ui.text("",241,29,84,31,17,"#a9c8de",2)
 		hud.region.size.x=196
@@ -523,13 +532,14 @@ func update_hud(dt):
 		# Truncate rather than announcing 2.00 km five metres early.
 		hud.time.text="%.2f / %s"%[floorf(r.progress_m()/10.0)/100.0,km(r.finish_m)]
 		hud.timer.text=clock(r.elapsed)
-	if r.roam: hud.score.text=str(r.score())+" pts"
 	if r.tour:
 		var t=r.tour
 		hud.region.text=t.NAMES[t.region]
-		hud.score.text="%d / 30 ★"%t.found.size()
+		hud.score.text="%d / %d"%[t.found.size(),t.stars.size()]
 		if t.gate_time: hud.region.text+="   "+clock(t.gate_time)
 		dash.tour=t
+	elif r.roam:
+		hud.score.text=str(r.score())+" pts"
 	hud.line.visible = not mode
 	hud.line.size.x = 280*clampf(r.progress_m()/r.finish_m,0,1)
 	hud.speed.visible=drive_view!=1

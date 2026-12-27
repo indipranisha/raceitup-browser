@@ -35,6 +35,8 @@ func test():
 	var r=game.run
 	r.start=0
 	var t=r.tour
+	game.update_hud(0.)
+	check(game.hud.star.texture!=null and game.hud.score.text=="0 / 30","tour counter uses a separate star graphic")
 	var output=ProjectSettings.globalize_path("res://../.tools/v06")
 	DirAccess.make_dir_recursive_absolute(output)
 	for id in 10:
