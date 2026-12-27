@@ -179,7 +179,7 @@ func drive(r,desired,safe,brake):
 	var thrust=FORCE[id]*(r.ACCEL_KMH_S[r.level]/32.)*ratio*torque
 	var demand=thrust/mass
 	var traction=G*grip*(1.03-.075*absf(slip))
-	var braking=brake or r.braking or safe or v<0.
+	var braking=brake or r.braking or (safe and desired<v) or v<0.
 	var power=desired>v and not braking
 	spin=lerpf(spin,clampf((demand-traction)/G+.03*r.boost_power,0.,.25) if power else 0.,.21)
 	var rate=minf(demand,traction)*3.6

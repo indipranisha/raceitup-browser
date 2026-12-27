@@ -182,7 +182,24 @@ func peripheral_sparks():
 			draw_line(tail,end,Color(1.,.66,.12,fade),2.6,true)
 			draw_line(tail.lerp(end,.38),end,Color(1.,.99,.81,fade),1.3,true)
 
+# An independent shield and time bar stay visible even with no body in frame.
+func shield_indicator():
+	if not road or not road.shield: return
+	var pulse=road.shield_fade()
+	var gold=Color("#ffcb50").lerp(Color("#fff4be"),pulse)
+	draw_style_box(backing,Rect2(1064,111,190,61))
+	var at=Vector2(1094,139)
+	var crest=PackedVector2Array()
+	for v in [Vector2(0,-17),Vector2(16,-11),Vector2(14,6),Vector2(9,13),Vector2(0,19),Vector2(-9,13),Vector2(-14,6),Vector2(-16,-11)]:
+		crest.append(at+v*(1.+.12*pulse))
+	draw_colored_polygon(crest,gold)
+	draw_polyline(PackedVector2Array([at+Vector2(-7,0),at+Vector2(-2,6),at+Vector2(8,-6)]),Color("#102444"),3.5,true)
+	draw_string(FONT,Vector2(1123,140),"Shield  %ds"%ceili(float(road.shield)/Run.HZ),0,-1,20,Color.WHITE)
+	draw_rect(Rect2(1124,151,112,6),Color("#425575"))
+	draw_rect(Rect2(1124,151,112.*road.shield/Run.SHIELD_TICKS,6),gold)
+
 func _draw():
+	shield_indicator()
 	peripheral_sparks()
 	health_meter()
 	instruments()

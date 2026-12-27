@@ -6,6 +6,7 @@ uniform sampler2D details : hint_normal,filter_linear_mipmap;
 uniform sampler2D orm : filter_linear_mipmap;
 uniform sampler2D artwork : source_color,filter_linear,repeat_disable;
 uniform float protection=0.0;
+uniform float shield_fade=0.0;
 uniform bool damaged=false;
 uniform vec4 dents[4];
 varying float panel_damage;
@@ -105,6 +106,13 @@ vec3 interior(float belt,out vec3 driver_light){
 	return cabin;
 }
 void fragment(){
+	// Screen-door transparency preserves opaque depth ordering and costs no
+	// additional render pass. Leave the wheels and safety lights visible.
+	if(shield_fade>0.0){
+		vec2 pixel=floor(FRAGCOORD.xy);
+		float threshold=fract(52.982 * fract(dot(pixel,vec2(.06711056,.00583715))));
+		if(threshold<.52*shield_fade) discard;
+	}
 	float x=abs(pos.x);
 	float z=pos.z;
 	float y=pos.y;
@@ -458,8 +466,8 @@ void fragment(){
 	CLEARCOAT=window?0.5:coat*(0.69-finish);
 	CLEARCOAT_ROUGHNESS=0.15;
 	AO=mix(pack.r,smoothstep(0.0,0.82,pack.r),coat);
-	// Pulse only the protected car. Keep glass, lights and the road readable.
-	float edge=1.-clamp(dot(NORMAL,VIEW),0.,1.);
-	vec3 shield=vec3(.22,.78,1.)*protection*coat*(.56+.44*edge);
-	EMISSION=emission+driver_light+shield;
+	// A warm pearlescent glint leaves the road and the windshield clear.
+	float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
+	EMISSION=emission+driver_light+vec3(.105,.076,.027)*protection*coat*(.28+.72*edge)
+		+vec3(.9,.52,.095)*shield_fade*(.29+.58*edge);
 }

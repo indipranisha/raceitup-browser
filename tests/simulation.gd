@@ -422,7 +422,7 @@ func test_ramp():
 	for tick in 300:
 		if r.protection_strength()>.999: peaks+=1
 		ticks(r,1)
-	check(peaks==10 and r.protection_strength()==0,"two visible shield pulses per second for five seconds")
+	check(peaks==75 and r.protection_strength()==0,"15 paint blinks per second for five seconds")
 	r.opts.reduced=true
 	r.shield=99
 	var steady=r.protection_strength()
@@ -680,7 +680,73 @@ func test_impulses():
 	ticks(wall,120)
 	check(wall.chassis.dents[1]==Vector4.ZERO and wall.chassis.kick==0. and wall.chassis.yaw==0.,"repair clears deformation and recoil")
 
+func test_089():
+	var r=test_run()
+	var t={"d":110.,"v":22.,"model":2,"lane":1,"to":0,"x":-1.75,"turn":275,"back":false}
+	r.traffic=[t]
+	check(r.approaching_lane(t),"signalled destination reserved for braking")
+	t.turn=0
+	check(not r.approaching_lane(t),"adjacent traffic does not slow the player")
+	r.route=4
+	check(not r.open_lane(t),"no weave beyond blind crest")
+	r.route=0
+	check(r.open_lane(t),"same move allowed with clear visibility")
+	r.shield=1
+	check(not r.open_lane(t),"no new weave during protection")
+	for id in Run.Spec.FILES.size():
+		for view in 4:
+			r=Run.new(Profile.DEFAULTS,4,2,true,0,20,id)
+			r.start=0
+			r.opts.view=view
+			r.shield=1
+			r.base=210.
+			r.boost_ramp=1.
+			t=r.traffic[0]
+			t.x=r.x
+			t.d=45.
+			t.v=-22.
+			var adjacent=r.traffic[1]
+			adjacent.d=45.
+			r.traffic=[t,adjacent]
+			ticks(r,1,true,false,0,false,true)
+			check(r.speed==270. and r.shield==0 and absf(t.d)>150. and adjacent.d<46.,"shield exit clears only hazards %d/%d"%[id,view])
+			ticks(r,45,true,false,0,false,true)
+			check(r.health==100 and r.stats.hits==0,"escape time at full boost")
+			r.traffic=[t]
+			t.d=Run.Spec.LENGTH[id]+Run.Spec.LENGTH[t.model]+.4
+			t.x=r.x
+			t.v=-25.
+			ticks(r,1,true,false,0,false,true)
+			check(r.health==0 and r.recovery==240,"unprotected boosted impact %d/%d"%[id,view])
+	var trip=Run.new(Profile.DEFAULTS,4,5,true,0,9)
+	trip.start=0
+	trip.base=210.
+	trip.boost_ramp=1.
+	trip.shield=1
+	var tour=trip.tour
+	t=tour.vehicles[0]
+	t.orbit=tour.yaw+.08
+	t.pos=tour.radial(t.orbit)*(tour.R+1.75)
+	tour.pos=tour.radial(tour.yaw)*(tour.R+1.75)
+	ticks(trip,1,true,false,0,false,true)
+	check(t.pos.distance_to(tour.pos)>150. and trip.health==100,"World Tour protected lane exit")
+	r=test_run()
+	r.base=36.
+	r.speed=36.
+	t={"model":1,"v":17.}
+	r.touch_car(t,Vector2(0.,4.),Vector2.DOWN,Vector2.DOWN,Vector2.RIGHT)
+	check(r.health==100 and r.stats.hits==0 and r.speed==36.,"no impact when pulling apart")
+	var damage=[]
+	for id in [6,2]:
+		r=Run.new(Profile.DEFAULTS,4,0,true,0,9,id)
+		r.speed=90.
+		r.base=r.speed
+		r.touch_car({"model":1,"v":8.},Vector2(0.,4.),Vector2.DOWN,Vector2.DOWN,Vector2.RIGHT)
+		damage.append(100-r.health)
+	check(damage[0]>damage[1] and damage[1]>=8,"mass affects non-fatal bumper damage")
+
 func _initialize():
+	test_089()
 	test_handling()
 	test_impulses()
 	test_approaches()

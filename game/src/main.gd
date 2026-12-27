@@ -574,10 +574,7 @@ func update_hud(dt):
 			hud.light.add_theme_color_override("icon_"+state+"_color",Color(UI.FLARE if r.lamps else UI.PAPER))
 	hud.info.text = Run.VIEWS[drive_view] if hint_time>0 else ("Near miss!" if hint_time<0 else "")
 	if r.tour and r.tour.notice: hud.info.text=r.tour.message
-	if r.shield:
-		hud.info.text="Shield  %d"%ceili(r.shield/60.0)
-		hud.info.add_theme_color_override("font_color",Color("#ffdb74"))
-	else: hud.info.add_theme_color_override("font_color",WHITE)
+	hud.info.visible=not r.shield
 	var msg = ""
 	if r.start: msg = str(ceili(r.start/60.0))
 	elif r.recovery>120 and not r.hidden: msg = "Repairing..."

@@ -103,6 +103,24 @@ func announce(text):
 	message=text
 	notice=110
 
+func move_clear(r,t):
+	r.clear_response(t)
+	t.erase("touched")
+	t.pass=false
+	t.orbit+=.65
+	# Avoid stacking two rivals when clearing the respawn lane.
+	for attempt in vehicles.size():
+		var occupied=false
+		for other in vehicles:
+			if not is_same(other,t) and signf(other.v)==signf(t.v) and absf(angle_difference(t.orbit,other.orbit))*R<32.:
+				occupied=true
+				break
+		if not occupied: break
+		t.orbit+=.09
+	t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
+	t.before=t.pos
+	t.velocity=t.v
+
 func restore(r):
 	crossing=false
 	pos=safe
@@ -110,11 +128,22 @@ func restore(r):
 	before=pos
 	old_yaw=yaw
 	for t in vehicles:
-		if t.pos.distance_to(pos)<60:
-			r.clear_response(t)
-			t.orbit+=0.5
-			t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
-			t.before=t.pos
+		if t.pos.distance_to(pos)<60: move_clear(r,t)
+
+func shield_conflict(r,t):
+	# On a ring the chord cuts across lanes. Predict in metres along the
+	# road instead. On junctions use a swept test in world coordinates.
+	var angle_now=angle(pos)
+	var heading=facing(yaw)
+	var road=facing(angle_now)
+	if absf(road.dot(heading))>.97 and absf(pos.length()-R)<8.:
+		var ahead=angle_difference(angle_now,t.orbit)*R
+		var closing=r.speed/3.6*heading.dot(road)-t.velocity
+		var span=Spec.LENGTH[r.model]+Spec.LENGTH[t.model]+1.
+		return absf(pos.length()-t.pos.length())<Spec.WIDTH[r.model]+Spec.WIDTH[t.model]+.34 and (absf(ahead)<span or (ahead*closing>0. and absf(ahead)<absf(closing)+span))
+	var delta=t.pos-pos
+	var axis=facing(t.orbit)
+	return Spec.sweep(delta,delta+axis*t.velocity-heading*r.speed/3.6,heading,axis,r.model,t.model)>=0
 
 func drive(r,dz,turn):
 	before=pos
@@ -205,6 +234,9 @@ func drive(r,dz,turn):
 			t.velocity=signf(t.v)*minf(absf(t.velocity),room*1.45)
 		t.orbit+=t.velocity*r.DT/R
 		t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75)+t.get("drift",0.))
+		if r.shield>0 and r.shield<=r.HZ and shield_conflict(r,t):
+			move_clear(r,t)
+			continue
 		if t.pos.distance_squared_to(pos)>81:
 			t.pass=false
 			continue
@@ -212,10 +244,7 @@ func drive(r,dz,turn):
 		var hit=Spec.sweep(t.before-before,t.pos-pos,facing(yaw),axis,r.model,t.model)
 		if hit>=0:
 			if r.shield:
-				r.clear_response(t)
-				t.orbit+=0.65
-				t.pos=radial(t.orbit)*(R+(-1.75 if t.v>0 else 1.75))
-				t.before=t.pos
+				move_clear(r,t)
 				continue
 			t.pass=true
 			var delta=(t.before-before).lerp(t.pos-pos,hit)

@@ -4,7 +4,11 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-This edition uses the courses, physics and artwork from [RaceItUp 0.8.11](https://github.com/indipranisha/RaceItUp/tree/v0.8.11).
+This branch contains the 0.9.3 browser development build. The public play link follows the deployed version.
+
+Press **V** or tap the camera button to cycle through Chase, Cockpit, Bonnet, Bumper and Far Chase. The new high view gives you a wider look down the road. In World Tour, try the four pink crossings on the minimap. Each turns green and adds 250 points the first time you cross its midpoint.
+
+Desktop and browser builds share the same traffic prediction, impact response, assisted braking, shield timing and vehicle assets. Regional ambience fades between locations. Browser audio uses Godot.
 
 Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
 
@@ -39,7 +43,7 @@ Audio uses Godot's browser backend. Saves and uploaded pictures stay in this bro
 
 From Home, open **Settings → Posters** to see which designs are on the road. The six optional designs have individual switches. Uploaded pictures join the rotation automatically and use their own ten slots. These choices stay in the current browser profile.
 
-After a repair, the car pulses blue twice per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
+After a repair, a highlight flickers on the body and the paint fades twice per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
 
 ## Build
 

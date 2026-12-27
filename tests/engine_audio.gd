@@ -23,6 +23,7 @@ func exercise():
 	opts.mute=false
 	sound.setup(opts,[])
 	var voices=[sound.engine,sound.load_motor,sound.gearbox]
+	var channels=voices+[sound.road_noise,sound.brake_noise,sound.rush,sound.skid,sound.ambience,sound.outgoing]
 	var seen={}
 	check(Car.TYPES.size()==Sound.MOTORS.size(),"model coverage")
 	for model in Car.TYPES.size():
@@ -78,7 +79,7 @@ func exercise():
 	sound.growl(7)
 	sound.growl(8)
 	sound.update_growl(.2)
-	check(sound.vehicle==8 and sound.get_children().size()==voices.size()+5,"switch without stacking")
+	check(sound.vehicle==8 and sound.get_child_count()==channels.size() and channels.all(func(v): return v.get_parent()==sound),"switch without stacking")
 	opts.mute=true
 	sound.update_growl(.05)
 	check(sound.growl_length==0 and sound.engine.volume_db<=-80,"mute during entrance")
