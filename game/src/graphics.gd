@@ -11,10 +11,12 @@ var slow = 0
 var fast = 0
 var ceiling = 3
 var fps = 0.0
+var economy=false
 var mirror_elapsed = 0.0
 var mirror_due = true
 
 func configure(preset,adapter):
+	economy=false
 	device = adapter
 	automatic = preset==0
 	var name = device.to_lower()
@@ -50,6 +52,17 @@ func sample(dt):
 	if not automatic: return false
 	slow = slow+1 if fps<48 else 0
 	fast = fast+1 if fps>=58 else 0
+	# Keep the HUD full resolution. Only scale the 3D pass after sustained
+	# pressure at Low. Use a long recovery window to avoid oscillation.
+	if tier==1:
+		if not economy and fps<34 and slow>=2:
+			economy=true
+			reset_sample()
+			return true
+		if economy and fast>=8:
+			economy=false
+			reset_sample()
+			return true
 	var before=tier
 	if slow>=2 and tier>1:
 		# Don't oscillate when a higher setting has already proved too expensive.
@@ -62,7 +75,7 @@ func sample(dt):
 	return true
 
 func mirror_tick(dt):
-	var interval = 1.0/[0,20,30,60][tier]
+	var interval = 1./(15 if economy else [0,20,30,60][tier])
 	mirror_elapsed+=dt
 	mirror_due = mirror_elapsed+0.00001>=interval or dt==0
 	if mirror_due: mirror_elapsed=maxf(0.0,mirror_elapsed-interval) if dt<interval else 0.0

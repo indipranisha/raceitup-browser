@@ -76,6 +76,14 @@ func test_scaling():
 	check(q.tier==1,"fallback to Low")
 	q.configure(0,"llvmpipe")
 	check(q.tier==1,"software adapter")
+	for i in 220: q.sample(1./25.)
+	check(q.economy,"auto fallback under sustained pressure")
+	var refreshes=0
+	for i in 120:
+		if q.mirror_tick(1./60.): refreshes+=1
+	check(refreshes==30,"economy mirror pace")
+	for i in 1200: q.sample(1./60.)
+	check(not q.economy and q.tier==1,"recover without exceeding software ceiling")
 	q.configure(0,"Intel Iris")
 	check(q.tier==2,"integrated adapter")
 	for i in 780: q.sample(1.0/60)

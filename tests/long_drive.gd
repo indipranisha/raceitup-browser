@@ -43,7 +43,7 @@ func drive():
 		if previous_time>r.world: wraps+=1
 		previous_time=r.world
 		if (tick+1)%stride: continue
-		game.drive_view=int(tick/4500)%4
+		game.drive_view=int(tick/4500)%r.VIEWS.size()
 		game.update_hud(1./60.)
 		await process_frame
 		RenderingServer.force_draw(false)

@@ -4,6 +4,7 @@ uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
 uniform float amount;
 uniform float turn;
 uniform int camera;
+uniform bool balanced=false;
 void fragment(){
 	vec2 uv=SCREEN_UV;
 	vec2 p=uv-vec2(.5,camera==0?.37:.46);
@@ -16,7 +17,7 @@ void fragment(){
 	vec3 color=texture(scene,uv).rgb;
 	if(weight>.003){
 		// Bias samples towards the vanishing point to avoid clamping the outer edge.
-		float steps=amount>.062?16.:8.;
+		float steps=(amount>.062?16.:8.)*(balanced?.5:1.);
 		vec3 sum=vec3(0.);
 		float total=0.;
 		for(int i=0;i<16;i++){

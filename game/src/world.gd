@@ -32,17 +32,18 @@ func configure(preset):
 func set_quality():
 	var q=quality.tier
 	var vp=get_viewport()
-	vp.scaling_3d_scale=[1.0,0.63,0.85,1.0][q]
+	vp.scaling_3d_scale=.5 if quality.economy else [1.0,0.63,0.85,1.0][q]
+	blur.material.set_shader_parameter("balanced",q==2)
 	vp.mesh_lod_threshold=[1.0,3.5,2.0,1.0][q]
 	vp.msaa_3d=[0,0,1,2][q]
 	sun.shadow_enabled=q>1
 	sun.directional_shadow_max_distance=60 if q==3 else 32
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q==3 else 2048,true)
 	if is_instance_valid(mirror):
-		mirror.size=[Vector2i.ZERO,Vector2i(352,96),Vector2i(448,120),Vector2i(560,150)][q]
+		mirror.size=Vector2i(272,74) if quality.economy else [Vector2i.ZERO,Vector2i(352,96),Vector2i(448,120),Vector2i(560,150)][q]
 		mirror.mesh_lod_threshold=5.0
 		mirror.positional_shadow_atlas_size=0
-	if is_instance_valid(rear): rear.far=100.0 if q==1 else 155.0
+	if is_instance_valid(rear): rear.far=78. if quality.economy else (100.0 if q==1 else 155.0)
 	cam.far=275 if q==1 else 520
 	if race and not tour_view: cam.far=188 if q==1 else 240
 	env.fog_sky_affect=.15 if q==1 else .08
@@ -369,7 +370,8 @@ func driving(d,run,viewport,progress=Callable()):
 
 func draw_race(r,view,dt):
 	if quality.sample(dt): set_quality()
-	mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS if r.opts.mirror and quality.mirror_tick(dt) else SubViewport.UPDATE_DISABLED
+	var refresh=r.opts.mirror and quality.mirror_tick(dt)
+	mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS if refresh else SubViewport.UPDATE_DISABLED
 	# Interpolate between collision-checked poses. Never predict through a bumper.
 	var fraction=Engine.get_physics_interpolation_fraction() if dt>0 and not r.recovery and not r.start and not r.finished else 1.0
 	var pos=lerpf(r.prev_distance,r.distance,fraction)
@@ -407,13 +409,14 @@ func draw_race(r,view,dt):
 		var idx=floori(last/20.0)
 		var origin=point(last)
 		load_sections(idx)
-		# Keep the chase camera and nearby roadside props covered when reversing.
-		var ahead = 186.0 if quality.tier==1 else 240.0
-		var behind = ahead if r.opts.mirror else 40.0
+		# The mirror keeps its last texture between refreshes. Don't transform
+		# distant rear scenery on frames that only render the front camera.
+		var ahead=186. if quality.tier==1 else 240.
+		var behind=rear.far+14. if refresh else 40.
 		for j in sections.size():
 			var mid=(idx+j-BEHIND)*20.0
 			var node=sections[j]
-			node.visible = mid >= last-behind and mid < last+ahead
+			node.visible=mid>=last-behind and mid<last+ahead
 			if not node.visible: continue
 			var a=point(mid-10)
 			var b=point(mid+10)
@@ -425,7 +428,7 @@ func draw_race(r,view,dt):
 			var t = r.traffic[i]
 			var n = others[i]
 			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
-			n.visible = absf(offset)<152 and (r.opts.mirror or offset > -20)
+			n.visible = offset<152. and offset> -behind
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
 			var lane_x=lerpf(t.get("old_x",t.x),t.x,fraction)

@@ -11,13 +11,18 @@ var warm = 0.0
 var elapsed = 0.0
 var times = []
 var mirror_frames = 0
-var total = 0.0
+var duration=3.
+var nitrox=false
+var seen_views={}
 
 func _initialize():
 	boot.call_deferred()
 
 func boot():
 	root.size=Vector2i(1920,1080)
+	nitrox="--nitrox" in OS.get_cmdline_user_args()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seconds="): duration=clampf(float(arg.get_slice("=",1))/Run.VIEWS.size(),3.,3600.)
 	root.add_child(world)
 	var mirror = SubViewport.new()
 	mirror.size=Vector2i(490,132)
@@ -39,7 +44,8 @@ func boot():
 func _physics_process(_delta):
 	if race:
 		race.shield=300
-		race.step(true,false,0.0,false,false)
+		race.step(true,false,0.0,false,nitrox and race.world%900<300)
+		race.events.clear()
 	return false
 func _process(dt):
 	if not race: return false
@@ -50,7 +56,12 @@ func _process(dt):
 	times.append(dt*1000)
 	elapsed+=dt
 	if world.quality.mirror_due: mirror_frames+=1
-	if elapsed<3.0: return false
+	if not world.cam.global_transform.is_finite() or not is_finite(race.speed) or race.speed>270.01:
+		printerr("FAIL nonfinite camera or invalid speed")
+		quit(1)
+		return true
+	seen_views[view]=true
+	if elapsed<duration: return false
 	times.sort()
 	print(world.quality.NAMES[world.quality.tier],"   View %d   %.1f fps   %.2f ms p95   %.1f mirror fps   %d calls   %d MB"%[view,times.size()/elapsed,times[int(times.size()*0.95)],mirror_frames/elapsed,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.MEMORY_STATIC)/1048576])
 	view+=1
@@ -58,5 +69,5 @@ func _process(dt):
 	elapsed=0.0
 	mirror_frames=0
 	times.clear()
-	if view==5: quit()
+	if view==Run.VIEWS.size(): quit(int(seen_views.size()!=Run.VIEWS.size()))
 	return false
