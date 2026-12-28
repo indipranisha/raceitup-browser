@@ -6,20 +6,20 @@ const Driver=preload("cpu_driver.gd")
 const Spec=Run.Spec
 const Tour=Run.Tour
 const LEVELS=["Low","Medium","High"]
-const NAMES=["You","Nova","Blaze","Rio","Echo"]
-const COLORS=["#34ceff","#ffcc31","#ff6047","#76eeae","#c7a2ff"]
-# Line up all five front bumpers on the same timing plane. The grid number
+const NAMES=["You","Nova","Blaze","Rio"]
+const COLORS=["#34ceff","#ffcc31","#ff6047","#76eeae"]
+# Line up all four front bumpers on the same timing plane. The grid number
 # orders exact ties only. Everyone has an unobstructed path to launch.
-const GRID_X=[-5.5,2.75,-2.75,5.5,0.]
+const SIZE=4
 const LAP=TAU*Tour.R
 var cars=[]
 var grid=[]
 var brains=[null]
 var order=[]
 var pairs=[]
-var segment_start=[0.,0.,0.,0.,0.]
-var segment_s=[0.,0.,0.,0.,0.]
-var segment_x=[0.,0.,0.,0.,0.]
+var segment_start=[0.,0.,0.,0.]
+var segment_s=[0.,0.,0.,0.]
+var segment_x=[0.,0.,0.,0.]
 var difficulty:int
 var race_seed:int
 var time_of_day:int
@@ -49,23 +49,16 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	use_visuals=visuals
 	var rng=RandomNumberGenerator.new()
 	rng.seed=seed_value
-	grid=range(5)
+	grid=range(SIZE)
 	shuffle(grid,rng)
 	var pool=range(9)
 	pool.erase(model)
 	shuffle(pool,rng)
 	var styles=range(4)
 	shuffle(styles,rng)
-	var mirror=rng.randi_range(0,1)
-	# Draw launch paths separately from the order shown on the grid.
-	# Neither the centre merge nor decision priority belongs to P1 or P5.
-	var paths=range(5)
-	shuffle(paths,rng)
-	var lanes=[0,2,1,3,2]
-	for i in 5:
-		var path=paths[i]
-		var lane=lanes[path]
-		if mirror: lane=3-lane
+	# The preview lists lanes from the left shoulder to the right.
+	for i in SIZE:
+		var lane=grid.find(i)
 		var r=Run.new(opts,tier,route,false,clock_tick,seed_value,model if i==0 else pool[i-1],i)
 		cars.append(r)
 		if r.tour: r.finish_m=LAP
@@ -74,8 +67,8 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 			r.cruising=false
 			brains.append(Driver.new(seed_value^(i*76543),difficulty,styles[i-1],lane))
 			brains[i].set_course(tier,r.finish_m)
-		r.x=GRID_X[path]*(-1. if mirror else 1.)
-		r.forming=true
+		r.x=Run.LANES[lane]
+		r.forming=i!=0
 		r.last_safe=r.x
 		r.prev_x=r.x
 		r.distance=-Spec.LENGTH[r.model]
@@ -93,7 +86,7 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	rank=place(0)
 	confirmed_rank=rank
 	pending_rank=rank
-	cars[0].race_result={"size":5,"key":"v2/%d/%d/%d/%d/%d/%d/%d/%d/%d"%[route,roundi(cars[0].finish_m),tier,skill,opts.limit,int(opts.assist),int(opts.slow),int(opts.cruise),daylight],"seed":seed_value,"slot":rank,"difficulty":skill,"route":route,"tier":tier,"length":int(opts.length_m),"day":daylight,"car":model}
+	cars[0].race_result={"size":SIZE,"key":"v3/%d/%d/%d/%d/%d/%d/%d/%d/%d"%[route,roundi(cars[0].finish_m),tier,skill,opts.limit,int(opts.assist),int(opts.slow),int(opts.cruise),daylight],"seed":seed_value,"slot":rank,"difficulty":skill,"route":route,"tier":tier,"length":int(opts.length_m),"day":daylight,"car":model}
 	if visuals: snapshot()
 
 func delta(a,b):
@@ -114,7 +107,7 @@ func ahead(i,j):
 
 func standings():
 	# Stable insertion keeps the previous order at an exact live tie.
-	for i in range(1,5):
+	for i in range(1,SIZE):
 		var j=i
 		while j>0 and ahead(order[j],order[j-1]):
 			var id=order[j]
@@ -132,7 +125,7 @@ func standings():
 	if stable_ticks==15:
 		var player=cars[0]
 		if now<confirmed_rank and ticks>120 and ticks>=cue_until and not player.recovery and not player.finished:
-			cue="Overtake!   %d / 5"%now
+			cue="Overtake!   %d / %d"%[now,SIZE]
 			cue_until=ticks+85
 			player.events.append("pass")
 		confirmed_rank=now
@@ -146,7 +139,7 @@ func standings():
 
 func snapshot():
 	var player=cars[0]
-	for i in range(1,5):
+	for i in range(1,SIZE):
 		var t=player.traffic[i-1]
 		var r=cars[i]
 		t.d=delta(player,r)
@@ -196,16 +189,6 @@ func rejoin(r):
 	r.forming=false
 	if r.entrant: brains[r.entrant].reset_lane(Run.LANES.find(r.last_safe))
 
-func can_centre(r):
-	if r.distance<15.: return false
-	var centre=Run.LANES[clampi(floori((r.x+7.)/3.5),0,3)]
-	for q in cars:
-		if q==r or q.finished or q.recovery: continue
-		if absf(q.x-centre)>2.55: continue
-		var d=delta(r,q)
-		if absf(d)<9.+maxf(0.,signf(d)*(r.speed-q.speed)/3.6): return false
-	return true
-
 func assist(r):
 	r.safe_cap=INF
 	if r.level>=2 and not r.opts.assist and not r.opts.slow: return
@@ -216,7 +199,7 @@ func assist(r):
 			r.safe_cap=minf(r.safe_cap,r.following_speed({"model":q.model},d,maxf(0.,q.speed/3.6),r.opts.limit))
 
 func step(gas,reverse,turn,brake,boost):
-	for i in 5:
+	for i in SIZE:
 		var r=cars[i]
 		if i: r.events.clear()
 		if r.finished: continue
@@ -225,8 +208,6 @@ func step(gas,reverse,turn,brake,boost):
 			if r.recovery==1: r.x=r.last_safe
 		if i:
 			brains[i].decide(self,r)
-		elif r.forming and not r.start and (turn or (r.opts.assist and can_centre(r))):
-			r.forming=false
 		assist(r)
 	if cars[0].start:
 		for r in cars: r.step(false,false,0.,false,false)

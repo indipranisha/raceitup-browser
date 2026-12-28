@@ -27,7 +27,7 @@ func _initialize():
 			var player=field.cars[0]
 			var rng=RandomNumberGenerator.new()
 			rng.seed=seed_value+1234
-			var slot=(trial+map)%5+1
+			var slot=(trial+floori(trial/4.)+map)%4+1
 			while field.rank!=slot:
 				field=Field.new(settings,tier,map,8000,rng.randi(),model,skill,0,false)
 				player=field.cars[0]

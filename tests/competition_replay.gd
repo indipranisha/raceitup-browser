@@ -40,6 +40,7 @@ func boot():
 	game.route=6
 	game.tier=4
 	game.start_computer()
+	game.end_intro() # Replay benchmarks start at the countdown.
 	game.drive_view=0
 	print("GPU ",RenderingServer.get_video_adapter_name()," ",root.size," ",game.sound.backend)
 	last_frame=Time.get_ticks_usec()

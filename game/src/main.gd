@@ -30,6 +30,7 @@ var data
 var opts
 var run
 var field
+var grid_intro
 var race_menu=preload("race_menu.gd").new()
 var page = ""
 var mode = false
@@ -315,6 +316,21 @@ func launch():
 		await world.driving(data.cars[active_slot],run,vp,func(progress): bar.size.x=560*progress)
 	else:
 		world.driving(data.cars[active_slot],run,vp)
+	if field:
+		screen("grid_intro",end_intro)
+		sound.paused=false
+		grid_intro=preload("grid_intro.gd").new()
+		grid_intro.begin(self)
+		return
+	begin_countdown()
+
+func end_intro():
+	if page!="grid_intro" or not grid_intro: return
+	grid_intro.finish(self)
+	grid_intro=null
+	begin_countdown()
+
+func begin_countdown():
 	make_hud()
 	if run.start: sound.growl(run.model)
 	sound.fx("go" if random_session else "tick")
@@ -492,6 +508,10 @@ func _input(e):
 			keys.erase(KEY_SHIFT)
 		return
 	if e.echo: return
+	if page=="grid_intro" and code in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
+		end_intro()
+		return
 	if code==KEY_ESCAPE and back.is_valid():
 		get_viewport().set_input_as_handled()
 		back.call()
@@ -603,7 +623,8 @@ func _physics_process(_dt):
 	if run.finished: results()
 
 func _process(dt):
-	if page=="race": update_hud(dt)
+	if page=="grid_intro": grid_intro.advance(self,dt)
+	elif page=="race": update_hud(dt)
 	elif page=="garage": garage.animate(dt)
 
 func km(metres):
@@ -638,7 +659,7 @@ func update_hud(dt):
 	hud.items.text="+%d pts"%Run.Pickups.VALUE if bonus else "%s  ×%d"%[Run.Pickups.NAMES[r.route],r.pickups.count]
 	hud.items.add_theme_color_override("font_color",Color("#58ffcc" if bonus else "#ffffff"))
 	if field:
-		hud.place.text="%d / 5"%field.rank
+		hud.place.text="%d / %d"%[field.rank,field.SIZE]
 		var next=field.cars[field.order[1 if field.rank==1 else field.rank-2]]
 		var gap=absf(next.nose()-r.nose())
 		hud.gap.text=("Lead  " if field.rank==1 else "Gap  ")+"%.1f m"%gap
@@ -692,7 +713,7 @@ func pause():
 	screen("pause",resume)
 	ui.heading("Pit stop",resume)
 	ui.text("%d pts"%run.score(),342,31,184,54,23,"#ffe34b",0)
-	var standing="Position %d / 5"%field.rank if field else "%d near misses"%run.stats.passes
+	var standing="Position %d / %d"%[field.rank,field.SIZE] if field else "%d near misses"%run.stats.passes
 	ui.text("%s   •   %s   •   Top %d km/h"%[km(run.progress_m()),standing,roundi(run.stats.peak)],531,31,692,54,21,"#a9f6ff",2)
 	ui.focus_first = ui.button("Resume",417,141,446,95,resume,GREEN,"resume",40)
 	ui.button("Restart",245,279,378,76,confirm.bind(start_computer if field else start),BLUE,"restart",29)

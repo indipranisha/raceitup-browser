@@ -77,7 +77,7 @@ func contact_test():
 	b.distance=Run.Spec.LENGTH[a.model]+Run.Spec.LENGTH[b.model]-3.4
 	b.prev_distance=b.distance
 	a.speed=216.
-	for i in range(2,5): f.cars[i].distance=600.*i
+	for i in range(2,4): f.cars[i].distance=600.*i
 	f.resolve()
 	check(a.health<100 and b.health<100,"swept seam contact damages both")
 	check(a.scrape_tick==a.elapsed and b.scrape_tick==b.elapsed,"bumper effects on both entrants")
@@ -105,7 +105,7 @@ func full_drive(route):
 		check(not models.has(car.model),"unique model")
 		models.append(car.model)
 	var same=race(route,900+route,route%3,route%5,route)
-	check(f.grid==same.grid and f.cars.size()==5 and r.traffic.size()==4,"repeatable five-car grid")
+	check(f.grid==same.grid and f.cars.size()==4 and r.traffic.size()==3,"repeatable four-car grid")
 	launch(f)
 	launch(same)
 	for i in 11500:
@@ -116,13 +116,13 @@ func full_drive(route):
 		if i<480:
 			same.step(true,false,0,false,i%1500<300)
 			if i==479:
-				for j in 5:
+				for j in 4:
 					check(f.cars[j].distance==same.cars[j].distance and f.cars[j].x==same.cars[j].x,"repeatable position")
 		if f.cars.all(func(q):return q.finished): break
 	check(r.finished and f.closed and f.cars.all(func(q): return q.finished and q.finish_us>0),"all finish on "+Run.MAPS[route])
 	check(r.race_result.place==f.rank,"place retained")
 	if route==5: check(r.gates==10 and is_equal_approx(r.finish_m,TAU*420.),"outer ring and ten gates")
-	for i in range(1,5):
+	for i in range(1,4):
 		check(f.cars[f.order[i-1]].finish_us<=f.cars[f.order[i]].finish_us,"finish order")
 	check(r.pickups.count<=(26 if route==5 else 10),"one claim per slot")
 
@@ -150,7 +150,7 @@ func safety_test():
 	var b=f.cars[1]
 	var brain=f.brains[1]
 	check(brain.safe_distance(40.,0.,.76,0.)>brain.safe_distance(40.,0.,1.,0.),"wet stopping margin")
-	for i in 5:
+	for i in 4:
 		var r=f.cars[i]
 		r.distance=100.+i*100.
 		r.prev_distance=r.distance
@@ -195,22 +195,21 @@ func safety_test():
 	for tick in 6500:
 		blocked.step(false,false,0,false,false)
 		if blocked.cars.slice(1).all(func(r):return r.finished): break
-	check(blocked.rank==5 and not blocked.closed and blocked.cars.slice(1).all(func(r):return r.finished),"opponents can finish while player waits")
+	check(blocked.rank==4 and not blocked.closed and blocked.cars.slice(1).all(func(r):return r.finished),"opponents can finish while player waits")
 	for tick in 4000:
 		blocked.step(true,false,0,false,false)
 		if blocked.closed: break
-	check(blocked.closed and blocked.rank==5,"player can finish last")
+	check(blocked.closed and blocked.rank==4,"player can finish last")
 
 func grid_test():
 	var seen={}
-	var paths=[{}, {}, {}, {}, {}]
 	for seed_id in 48:
 		var f=race(seed_id%8,5300+seed_id,seed_id%3,seed_id%5,seed_id%9)
 		seen[f.rank]=true
 		var clean=true
-		for i in 5:
+		for i in 4:
 			var r=f.cars[f.grid[i]]
-			paths[i][r.x]=true
+			clean=clean and r.x==Run.LANES[i] and (not r.entrant or f.brains[r.entrant].lane==i)
 			clean=clean and is_zero_approx(r.nose()) and not r.speed
 			clean=clean and absf(r.x)+Run.Spec.WIDTH[r.model]<7.
 			for j in i:
@@ -221,9 +220,8 @@ func grid_test():
 			f.cars[0].opts.assist=true
 			for tick in 480: f.step(true,false,0,false,tick>320)
 			check(f.cars.all(func(r):return r.stats.hits==0 and r.distance>0),"clean assisted launch "+str(seed_id))
-	check(seen.size()==5,"all five player positions reachable")
-	check(paths.all(func(p):return p.size()==5),"every slot can use all five launch paths")
-	# Put the same driver first and fifth on the timing list. With equal
+	check(seen.size()==4,"all four player positions reachable")
+	# Put the same driver first and fourth on the timing list. With equal
 	# travel distance the label cannot affect control, contact or timing.
 	for route in 8:
 		for difficulty in 3:
@@ -232,29 +230,29 @@ func grid_test():
 func compare_slots(route,difficulty):
 	var seed_value=15020+route+8*difficulty
 	var first=race(route,seed_value,difficulty,route%5,route)
-	var fifth=race(route,seed_value,difficulty,route%5,route)
-	for f in [first,fifth]:
+	var fourth=race(route,seed_value,difficulty,route%5,route)
+	for f in [first,fourth]:
 		f.grid.erase(0)
-		f.grid.insert(0 if f==first else 4,0)
+		f.grid.insert(0 if f==first else 3,0)
 		f.order=f.grid.duplicate()
 		f.rank=f.place(0)
 		f.cars[0].race_result.slot=f.rank
 		f.confirmed_rank=f.rank
 		f.pending_rank=f.rank
 	var scenario=Run.MAPS[route]+" / "+Field.LEVELS[difficulty]
-	check(first.rank==1 and fifth.rank==5,"P1 and P5 start order on "+scenario)
+	check(first.rank==1 and fourth.rank==4,"P1 and P4 start order on "+scenario)
 	for tick in 12000:
-		for f in [first,fifth]:
+		for f in [first,fourth]:
 			f.step(tick>215,false,0.,false,tick%1560>1300)
-		if first.closed or fifth.closed: break
-	check(first.closed and fifth.closed and first.rank==fifth.rank and
-		first.cars[0].finish_us==fifth.cars[0].finish_us,
-		"equal place and time under identical inputs from P1 and P5 on "+scenario)
+		if first.closed or fourth.closed: break
+	check(first.closed and fourth.closed and first.rank==fourth.rank and
+		first.cars[0].finish_us==fourth.cars[0].finish_us,
+		"equal place and time under identical inputs from P1 and P4 on "+scenario)
 
 func pack():
 	var f=race(2,48,2)
 	launch(f)
-	for i in 5:
+	for i in 4:
 		var r=f.cars[i]
 		r.forming=false
 		r.distance=100.+i*100.
@@ -313,7 +311,7 @@ func passing_test():
 	f.cars[0].distance=a.distance+45.
 	f.cars[0].speed=72.
 	f.cars[0].base=72.
-	for i in range(2,5): f.cars[i].finished=true
+	for i in range(2,4): f.cars[i].finished=true
 	for tick in 360:
 		f.step(false,false,0,false,false)
 		if a.nose()>f.cars[0].nose()+6.: break
@@ -348,11 +346,11 @@ func replay_test():
 
 func fairness_test():
 	var restricted=pack()
-	var leader=restricted.cars[4]
+	var leader=restricted.cars[3]
 	leader.opts.limit=35
 	leader.base=35.
 	leader.speed=35.
-	var driver=restricted.brains[4]
+	var driver=restricted.brains[3]
 	driver.decide(restricted,leader)
 	check(driver.gas and not driver.nitro,"rival holds a shared low governor without a second penalty")
 	var launches=[]
@@ -368,7 +366,7 @@ func fairness_test():
 	check(launches.max()-launches.min()<.01,"equal competition acceleration for all models on dry road")
 	var f=pack()
 	var r=f.cars[0]
-	check(r.race_result.key.begins_with("v2/"),"distinct records for revised grid")
+	check(r.race_result.key.begins_with("v3/"),"distinct records for revised grid")
 	for cap in Run.LIMITS:
 		var opts=Profile.DEFAULTS.duplicate()
 		opts.limit=cap
@@ -419,8 +417,8 @@ func pack_contact_test():
 func pass_cue_test():
 	var f=pack()
 	f.ticks=300
-	f.confirmed_rank=5
-	f.pending_rank=5
+	f.confirmed_rank=4
+	f.pending_rank=4
 	f.cars[0].distance=650.
 	for i in 14: f.standings()
 	check(f.rank==1 and not f.cue,"position is live before pass is confirmed")
@@ -429,4 +427,4 @@ func pass_cue_test():
 	check(not f.cue,"transient pass stays quiet")
 	f.cars[0].distance=650.
 	for i in 16: f.standings()
-	check(f.cars[0].events.count("pass")==1 and f.cue.contains("1 / 5"),"one cue for settled overtake")
+	check(f.cars[0].events.count("pass")==1 and f.cue.contains("1 / 4"),"one cue for settled overtake")

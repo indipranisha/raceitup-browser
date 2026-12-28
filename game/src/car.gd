@@ -40,6 +40,12 @@ var hood = 1.0
 static func design(i=0):
 	return {"stripes":i in [0,5],"model":i,"body":PALETTE[[0,9,3,15,7,4,8,20,11][i]],"parts":{},"glass":"#243b54","tint":2,"finish":0,"tyre":1,"horn":CRETA_SIGNATURE if i==8 else i%HORNS.size(),"name":"","brand":"RACE IT UP","logo":"","vinyl":{"Left front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}],"Right front door":[{"symbol":"07","scale":0.53,"angle":-7,"color":"#ffffff","flip":false,"x":0,"y":0}]} if i==0 else {}}
 
+func forged_wheel(side):
+	var forged=load("res://assets/coachwork/wheel%d.glb"%([0,1,2,3,4,3,2,3,1][model])).instantiate()
+	forged.scale=Vector3(1.21 if model==6 else 1.0,1,1)*radius
+	forged.rotation.y=PI if side<0 else 0.0
+	return forged
+
 func wheel(side,z,cheap):
 	var pivot = Node3D.new()
 	add_child(pivot)
@@ -48,10 +54,8 @@ func wheel(side,z,cheap):
 	pivot.add_child(spin)
 	wheels.append([pivot,spin,z<0])
 	if not cheap:
-		var forged=load("res://assets/coachwork/wheel%d.glb"%([0,1,2,3,4,3,2,3,1][model])).instantiate()
+		var forged=forged_wheel(side)
 		spin.add_child(forged)
-		forged.scale=Vector3(1.21 if model==6 else 1.0,1,1)*radius
-		forged.rotation.y=PI if side<0 else 0.0
 		# The caliper steers and follows suspension travel but never spins with the rotor.
 		var caliper=Node3D.new()
 		pivot.add_child(caliper)

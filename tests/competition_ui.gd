@@ -51,7 +51,21 @@ func test():
 	game.race_menu.change_car(5,game)
 	await snap("setup")
 	press("Start Race")
-	check(game.field and game.world.others.size()==4,"four cars")
+	check(game.field and game.world.others.size()==3,"four cars")
+	check(game.page=="grid_intro" and game.grid_intro.cars.size()==4,"four-car arrival")
+	game.set_process(false)
+	var clock=game.field.clock
+	for i in 220:
+		game._physics_process(1./60)
+		game._process(1./60)
+	check(game.field.ticks==0 and game.run.start==180 and game.field.clock==clock,"no driving during montage")
+	check(game.grid_intro.clouds.any(func(c):return c[0].visible),"tyre smoke")
+	await snap("arrival")
+	for i in 180:
+		if game.page=="grid_intro": game._process(1./60)
+	game.set_process(true)
+	check(game.page=="race" and not game.grid_intro and game.run.start==180,"intro releases to countdown")
+	check(game.world.pickup_view.visible and game.hud.place.text.ends_with("/ 4"),"four-car HUD restored")
 	await snap("grid")
 	for i in 185: game._physics_process(1./60)
 	game.pause()
@@ -62,7 +76,7 @@ func test():
 	game.send_key(KEY_W,true)
 	for i in 290: game._physics_process(1./60)
 	await snap("course")
-	check(game.sound.rivals.size()==4,"rival engine voices")
+	check(game.sound.rivals.size()==3,"rival engine voices")
 	for view in 5:
 		game.drive_view=view
 		game.update_hud(0)
@@ -76,6 +90,8 @@ func test():
 	var book=game.data.competition
 	check(book.finishes==1 and book.starts==1 and not game.data.stamps and not game.data.records,"separate result")
 	press("Rematch")
+	check(game.page=="grid_intro","rematch montage")
+	press("Skip")
 	check(game.field.grid==grid and game.run.elapsed==0,"rematch")
 	for i in 181: game._physics_process(1./60)
 	game.pause()
@@ -88,7 +104,12 @@ func test():
 	await snap("record")
 	game.back.call()
 	press("World Tour")
+	game.opts.reduced=true
 	press("Start Race")
+	check(game.page=="grid_intro" and game.grid_intro.clouds.is_empty(),"quiet grid on reduced motion")
+	game.send_key(KEY_SPACE,true)
+	game.send_key(KEY_SPACE,false)
+	check(game.page=="race" and game.run.start==180,"keyboard skip")
 	for i in 320: game._physics_process(1./60)
 	await snap("ring")
 	game.send_key(KEY_W,true)

@@ -38,7 +38,7 @@ func exercise():
 	car.rpm=2400.
 	car.d=4.
 	mixer.drive(r)
-	check(mixer.rivals.size()==4 and mixer.rivals[0].pitch_scale>1.,"approaching engine")
+	check(mixer.rivals.size()==3 and mixer.rivals[0].pitch_scale>1.,"approaching engine")
 	check(not latest("wake"),"no wake at creation")
 	car.d=-4.
 	mixer.drive(r)

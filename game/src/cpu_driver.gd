@@ -90,8 +90,7 @@ func space(field,r,index,changing):
 		if x<minf(other.x,end)-margin or x>maxf(other.x,end)+margin: continue
 		var gap=absf(d)-Run.Spec.LENGTH[r.model]-Run.Spec.LENGTH[other.model]
 		var u=other.speed/3.6
-		# Give the starting pack room to spread out before converging
-		# from five launch paths to four lanes.
+		# Give the starting pack room to spread out before the first pass.
 		if changing and (r.forming or other.forming) and gap<maxf(12.,v*.7): return -INF
 		if d<0:
 			# Never squeeze a faster car behind us, including one on boost.
@@ -133,20 +132,6 @@ func indicate():
 	if lane!=target: return target
 	return opportunity if opportunity>=0 and not ignored else lane
 
-func form_up(field,r):
-	if r.distance<15. and r.elapsed<240: return
-	var choice=lane
-	var room=space(field,r,lane,true)
-	if absf(r.x)<.8:
-		var alternate=space(field,r,3-lane,true)
-		if alternate>room:
-			choice=3-lane
-			room=alternate
-	if room>-INF:
-		r.forming=false
-		target=choice
-		signal_tick=r.elapsed
-
 func decide(field,r):
 	if r.elapsed<launch or r.recovery or r.start:
 		brake=false
@@ -160,7 +145,7 @@ func decide(field,r):
 		sector=s
 		variance=rng.randf_range(-.012,.012)
 	if (r.elapsed+r.entrant)%4==0:
-		if r.forming: form_up(field,r)
+		if r.forming: r.forming=r.distance<15. and r.elapsed<240
 		else: plan(field,r)
 	brake=false
 	var offset=0. if r.forming else Run.LANES[target]-r.x
@@ -201,7 +186,7 @@ func decide(field,r):
 			brake=true
 	steer=clampf(offset*1.65-r.steer*.35,-1.,1.)
 	var cap=minf(Run.CAPS[r.level],r.opts.limit)
-	# The optional governor already applies to all five cars. Scaling
+	# The optional governor already applies to all four cars. Scaling
 	# that limit by personality again makes even High lose to held gas.
 	var aim=minf(cap,Run.CAPS[r.level]*minf(1.,pace+variance))
 	if r.base<aim-1.95 or aim>=cap: gas=true

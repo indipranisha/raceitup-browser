@@ -33,7 +33,7 @@ def check_schedule(groups):
             baseline = scenarios
             distances = {2639} if route == 5 else {1000, 2000, 3000, 5000}
             for index, expected in [(2, set(range(5))), (3, set(range(9))),
-                                    (4, set(range(1, 6))), (10, distances)]:
+                                    (4, set(range(1, 5))), (10, distances)]:
                 counts = Counter(r[index] for r in rows)
                 if set(counts) != expected or max(counts.values()) - min(counts.values()) > 1:
                     raise ValueError(f"{name} has an unbalanced schedule in column {index}")
@@ -54,10 +54,10 @@ def main():
             if not line.startswith("TRIAL,"):
                 continue
             r = list(map(int, line.split(",")[1:]))
-            if len(r) not in (10, 14) or not 1 <= r[6] <= 5 or r[7] <= 0 or not 1 <= r[8] <= 5:
+            if len(r) not in (10, 14) or not 1 <= r[6] <= 4 or r[7] <= 0 or not 1 <= r[8] <= 4:
                 parser.error(f"incomplete race in {log} {r}")
             route, mode, tier, model, slot, seed = r[:6]
-            if not (0 <= route < 8 and 0 <= mode < 3 and 0 <= tier < 5 and 0 <= model < 9 and 1 <= slot <= 5):
+            if not (0 <= route < 8 and 0 <= mode < 3 and 0 <= tier < 5 and 0 <= model < 9 and 1 <= slot <= 4):
                 parser.error(f"invalid race configuration in {log} {r}")
             protocols.add(tuple(r[11:13]))
             key = (route, mode, seed)
@@ -90,7 +90,7 @@ def main():
             values.append(estimate(rows))
             if abs(values[-1][0] - TARGETS[d]) > (4 if i < 8 else 2):
                 passed = False
-            if i < 8 and any(sum(r[4] == s for r in rows)*5 != size for s in range(1, 6)):
+            if i < 8 and any(sum(r[4] == s for r in rows)*4 != size for s in range(1, 5)):
                 passed = False
         if not values[0][0] > values[1][0] > values[2][0]:
             passed = False
@@ -117,16 +117,16 @@ def main():
             if idx in (3, 4):
                 avg = estimate(rows)[0]
                 checks.extend((MODES[d], label, key, rate) for key, rate in values.items() if abs(rate - avg) > 5)
-    print("Fifth slot compared with slots 1–4 (percentage points)")
+    print("Fourth slot compared with slots 1–3 (percentage points)")
     for d, mode in enumerate(MODES):
         rows = sum((groups[j, d] for j in range(8)), [])
-        fifth = [r for r in rows if r[4] == 5]
-        other = [r for r in rows if r[4] != 5]
-        if fifth and other:
-            gap = estimate(fifth)[0] - estimate(other)[0]
+        fourth = [r for r in rows if r[4] == 4]
+        other = [r for r in rows if r[4] != 4]
+        if fourth and other:
+            gap = estimate(fourth)[0] - estimate(other)[0]
             print(f"{mode} {gap:+.2f}")
             if abs(gap) > 2:
-                print(f"Review {mode} fifth-slot gap above two points")
+                print(f"Review {mode} fourth-slot gap above two points")
                 passed = False
     for mode, label, key, rate in checks:
         print(f"Review {mode} {label} {key} at {rate:.2f}% (more than five points from mean)")

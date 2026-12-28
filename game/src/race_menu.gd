@@ -120,15 +120,15 @@ func setup(g):
 	ui.select("Race distance",["1 lap    /    2.64 km"] if tour else lengths,0 if tour else Run.LENGTHS.find(length_m),70,531,280,func(i): length_m=Run.LENGTHS[i]).disabled=tour
 	ui.select("Time of day",DAY,day,372,531,292,func(i): day=i)
 	var cap=int(g.opts.limit)
-	var note="No Nitrox headroom at this limit" if cap<=Run.CAPS[g.tier] else "Same speed rules for all five cars"
+	var note="No Nitrox headroom at this limit" if cap<=Run.CAPS[g.tier] else "Same speed rules for all four cars"
 	ui.text(note,70,615,590,35,16,GOLD if cap<=Run.CAPS[g.tier] else SOFT,0)
 	var preview=field(g)
 	ui.panel(714,266,521,291,INK,10)
 	ui.text("Starting grid",737,279,327,39,24,UI.WHITE,0)
 	ui.text("YOU   /   P%d"%preview.rank,1054,280,154,37,17,GOLD,2)
-	for n in 5:
+	for n in Field.SIZE:
 		var id=preview.grid[n]
-		var y=326+n*44
+		var y=332+n*54
 		var color=Field.COLORS[id]
 		ui.panel(738,y+6,5,26,color,1)
 		ui.text(str(n+1),751,y,30,38,18,SOFT)
@@ -154,7 +154,7 @@ func results(g):
 	ui.panel(49,129,397,376,INK,10)
 	ui.text(Run.MAPS[g.route],72,151,351,44,28,UI.WHITE,0)
 	ui.text(Field.LEVELS[skill]+"    /    "+g.km(r.finish_m),72,199,350,35,20,SOFT,0)
-	ui.text(("Tied " if info.tie>1 else "")+["1st","2nd","3rd","4th","5th"][f.rank-1],70,236,350,99,64,GOLD,0)
+	ui.text(("Tied " if info.tie>1 else "")+["1st","2nd","3rd","4th"][f.rank-1],70,236,350,99,64,GOLD,0)
 	ui.text(time_text(info.time),72,342,350,45,32,UI.WHITE,0)
 	ui.text("%d pts    /    %d collected"%[r.score(),r.pickups.count],72,392,350,36,20,SOFT,0)
 	ui.text("Personal best!" if info.best else "Best   "+time_text(g.data.competition.bests[info.key].time),72,441,350,38,22,"#66f1bd",0)
@@ -165,8 +165,8 @@ func results(g):
 	rows.clear()
 	labels.clear()
 	old_order=""
-	for n in 5:
-		var y=186+n*61
+	for n in Field.SIZE:
+		var y=194+n*74
 		rows.append(ui.panel(488,y,717,55,"#172137",5))
 		labels.append([ui.text("",507,y,66,55,22),ui.text("",582,y,217,55,22,UI.WHITE,0),ui.text("",801,y,201,55,21,UI.WHITE,2),ui.text("",1015,y,173,55,18,SOFT,2)])
 	refresh(f)
@@ -184,7 +184,7 @@ func refresh(f):
 	var key=str(f.order)+str(f.order.filter(func(i): return f.cars[i].finished))
 	if key==old_order: return
 	old_order=key
-	for n in 5:
+	for n in Field.SIZE:
 		var id=f.order[n]
 		var r=f.cars[id]
 		var line=labels[n]
@@ -214,9 +214,10 @@ func history(g):
 		ui.text(str(int(book.get(["starts","finishes","wins","shared","withdrawals","podiums"][i],0))),x,307,164,64,39,GOLD)
 	var key=field(g).cars[0].race_result.key
 	var best=book.get("bests",{}).get(key)
-	var previous=book.get("bests",{}).get(key.replace("v2/","v1/"))
+	var bests=book.get("bests",{})
+	var previous=bests.get(key.replace("v3/","v2/"),bests.get(key.replace("v3/","v1/")))
 	ui.text(Run.MAPS[g.route]+"   /   "+Field.LEVELS[skill]+"   /   Level "+str(g.tier+1),150,413,980,47,22)
 	ui.text("Best   "+time_text(best.time)+"    /    Place   "+str(int(best.place)) if best else "Finish with these settings to set a personal best.",150,467,980,49,24,SOFT)
 	if previous:
-		ui.text("Previous grid    /    "+time_text(previous.time)+"    /    Place "+str(int(previous.place)),150,517,980,34,18,SOFT)
+		ui.text("Five-car grid    /    "+time_text(previous.time)+"    /    Place "+str(int(previous.place)),150,517,980,34,18,SOFT)
 	ui.focus_first=ui.button("Back to setup",426,590,428,77,setup.bind(g),UI.GREEN,"back",24)
