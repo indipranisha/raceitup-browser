@@ -56,6 +56,7 @@ var hud = {}
 
 var hint_time = 0
 var garage
+var web_assets=preload("web_assets.gd").new()
 var smoke = false
 var record_index = 0
 var focus_memory = {}
@@ -140,6 +141,7 @@ func showroom_sound(model):
 			sound.growl(model)
 
 func home():
+	if data.cars[data.slot].model!=0 and web_assets.pending(self,["fleet"],home): return
 	field=null
 	if is_instance_valid(world.mirror): world.mirror.free()
 	run = null
@@ -181,6 +183,10 @@ func world_tour():
 
 func random_roam():
 	if page not in ["home","drive"]: return
+	if web_assets.pending(self,["fleet"],show_shuffle): return
+	show_shuffle()
+
+func show_shuffle():
 	screen("shuffle",home)
 	shuffle=Shuffle.new()
 	ui.add_child(shuffle)
@@ -211,6 +217,7 @@ func drive_menu():
 	race_menu.drive(self)
 
 func maps():
+	if web_assets.pending(self,["tracks"],maps): return
 	random_session=false
 	screen("maps",drive_menu)
 	ui.heading("Pick your drive",drive_menu)
@@ -267,6 +274,7 @@ func pick_map(i):
 	maps()
 
 func start_computer():
+	if web_assets.pending(self,["fleet","tracks"],start_computer): return
 	field=race_menu.field(self)
 	active_slot=race_menu.slot
 	drive_view=int(opts.view)
@@ -276,6 +284,7 @@ func start_computer():
 	launch()
 
 func start():
+	if web_assets.pending(self,["fleet","tracks"],start): return
 	field=null
 	if not random_session:
 		active_slot=data.slot
@@ -875,10 +884,14 @@ func precise_clock(ticks):
 	var hundredths=roundi(ticks*100.0/60.0)
 	return "%d:%02d.%02d"%[hundredths/6000,(hundredths/100)%60,hundredths%100]
 
+func show_collection():
+	if web_assets.pending(self,["tracks"],show_collection): return
+	Collection.gallery(self)
+
 func records():
 	screen("records",home)
 	ui.heading("Leaderboard",home)
-	ui.button("Collection",511,36,219,55,Collection.gallery.bind(self),NAVY,"cup",21)
+	ui.button("Collection",511,36,219,55,show_collection,NAVY,"cup",21)
 	ui.button("Personal",747,36,219,55,records,GREEN,"",22)
 	ui.button("Global",979,36,220,55,players.global_board.bind(self),BLUE,"",22)
 	ui.text(data.player+"   •   "+("Last drive" if show_last else "Personal bests"),143,87,607,32,20,"#a9deff",0,false)

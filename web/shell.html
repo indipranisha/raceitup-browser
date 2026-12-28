@@ -116,17 +116,107 @@ a { color: #b8e9ff }
 <div id="rotate">Turn your phone sideways for a wider view.</div>
 <script src="$GODOT_URL"></script>
 <script>
-const engine=new Engine($GODOT_CONFIG);
-const start=document.getElementById('start');
-start.addEventListener('click',async()=>{
- start.disabled=true;
- const bar=document.getElementById('progress');bar.hidden=false;
- document.getElementById('message').textContent='Loading the game…';
- try{
-  await engine.startGame({onProgress:(current,total)=>{if(total>0){bar.max=total;bar.value=current;}}});
-  document.getElementById('loading').remove();document.getElementById('canvas').focus();
- }catch(error){document.getElementById('message').textContent='The game could not start. Check that hardware acceleration and WebGL 2 are enabled, then reload.\n'+String(error);start.disabled=false;start.textContent='Try again';}
-});
+// All URLs and byte counts come from the current export.
+const packs = @WEB_PACKS@;
+const config = $GODOT_CONFIG;
+const start = document.getElementById('start');
+const message = document.getElementById('message');
+const bar = document.getElementById('progress');
+
+// A pack is ready only after it has been checked and copied into Godot's in-memory FS.
+let engine;
+const assets = window.raceitupAssets = {
+  fleet: 0, tracks: 0,
+  retry: name => loadExtra(name, 'reload')
+};
+
+async function download(name, progress, cache = 'force-cache') {
+  // Each URL identifies one exact pack. Reuse unchanged packs across builds.
+  // Limit inactivity, not total download time on a slow connection.
+  const controller = new AbortController();
+  let timer;
+  function watchdog() {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), 30000);
+  }
+  watchdog();
+  try {
+    return await readPack(name, bytes => {watchdog(); progress(bytes);}, cache, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readPack(name, progress, cache, signal) {
+  const {bytes, hash} = packs[name];
+  const url = name + '.pck?v=' + hash.slice(0, 16);
+  const response = await fetch(url, {cache, signal});
+  if (!response.ok) throw new Error(name + ' HTTP ' + response.status);
+  const reader = response.body.getReader();
+  const data = new Uint8Array(bytes);
+  let pos = 0;
+  for (;;) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    data.set(value, pos);
+    pos += value.length;
+    progress(pos);
+  }
+  if (pos !== bytes) throw new Error('Incomplete ' + name);
+  if (window.crypto?.subtle) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    const actual = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('');
+    if (actual !== hash) throw new Error('Mismatched ' + name);
+  }
+  return data;
+}
+
+async function loadExtra(name, cache) {
+  assets[name] = 0;
+  try {
+    const data = await download(name, bytes => {
+      assets[name] = Math.min(0.99, bytes / packs[name].bytes);
+    }, cache);
+    engine.copyToFS('/' + name + '.pck', data);
+    assets[name] = 1;
+  } catch (error) {
+    console.warn('RaceItUp download failed', error);
+    assets[name] = -1;
+  }
+}
+
+start.addEventListener('click', async () => {
+  start.disabled = true;
+  bar.hidden = false;
+  message.textContent = 'Loading the game…';
+  try {
+    let packBytes = 0, engineBytes = 0;
+    function update() {
+      bar.value = packBytes + engineBytes;
+      if (bar.value === bar.max) message.textContent = 'Starting the game…';
+    }
+
+    bar.max = config.fileSizes[config.executable + '.wasm'] + packs.index.bytes;
+    config.onProgress = current => {engineBytes = current; update();};
+    engine = new Engine(config);
+    const core = download('index', bytes => {packBytes = bytes; update();});
+    await Promise.all([
+      engine.init(config.executable),
+      core.then(data => engine.preloadFile(data, 'index.pck'))
+    ]);
+    // Start traffic and scenery downloads while the first scene initializes.
+    loadExtra('fleet');
+    loadExtra('tracks');
+    await engine.start({args: ['--main-pack', 'index.pck', ...config.args]});
+    document.getElementById('loading').remove();
+    document.getElementById('canvas').focus();
+  } catch (error) {
+    message.textContent = 'Could not load the game. Check your connection and WebGL 2 support.\n' + error;
+    start.disabled = false;
+    start.textContent = 'Reload';
+    start.onclick = () => location.reload();
+  }
+}, {once: true});
 // Godot draws the unfocused field. Give Safari a real input under the finger
 // so it can open the keyboard synchronously and handle composition and paste.
 window.raceitupKeyboard = {

@@ -219,7 +219,9 @@ func setup(options,bag):
 	queue = bag
 	seed_audio.seed = 121
 	for kind in ["0","1","2","3","4","lead0","lead1","lead2","lead3","lead4","bass","chop","kick","snare","hat","clap","hit","tap","surf","meadow","woods","town","snow","shuffle"]: sample(kind)
-	for kind in DRIVING: sample(kind)
+	for kind in DRIVING:
+		if OS.has_feature("web") and kind in ["candy","park"]: continue
+		sample(kind)
 	gearbox=play(motor_key("mesh"),1,-80)
 	load_motor=play(motor_key("intake"),1,-80)
 	ambience=play("surf",1,-80)
@@ -469,7 +471,7 @@ func drive(r):
 		skid.volume_db=-80
 		return
 	var region=r.tour.BIOMES[r.tour.region] if r.tour else [0,1,2,3,4,0,5,6][r.route]
-	var bed=bank[BEDS[region]]
+	var bed=sample(BEDS[region])
 	if ambience.stream!=bed:
 		var previous=ambience
 		ambience=outgoing

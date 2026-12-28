@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['game/**', 'web/**', 'scripts/*web.sh', '.github/workflows/browser.yml']
+    paths: ['game/**', 'web/**', 'scripts/*web.sh', 'scripts/web_packs.py', 'tests/web_packs.py', '.github/workflows/browser.yml']
 permissions:
   contents: read
 jobs:
@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/setup_web.sh
+      - run: python3 tests/web_packs.py
       - uses: actions/upload-artifact@v4
         with:
           name: raceitup-browser-run

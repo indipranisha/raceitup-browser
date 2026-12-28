@@ -42,6 +42,7 @@ func setup(node):
 	world = main.world
 
 func open():
+	if main.web_assets.pending(main,["fleet"],open): return
 	tab = 0
 	lock_angle=0.0
 	night = false

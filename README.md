@@ -89,6 +89,8 @@ The GitHub Actions browser workflow produces a downloadable `raceitup-browser-ru
 
 Use a current hardware-accelerated browser with WebAssembly and WebGL 2. Start with Low graphics on ordinary laptops and phones. Landscape orientation gives touch controls more room. The 30 fps at 720p performance target and 400–800 MB memory estimate require validation on physical low-end devices. Desktop Chromium and mobile viewport emulation do not establish physical phone performance or Safari compatibility.
 
-The optimized pack is approximately 20 MiB plus a 42 MiB uncompressed engine. Together they transfer approximately 25 MiB with gzip or 62 MiB without compression. See the generated manifest for exact sizes.
+The first launch downloads the engine and `index.pck` (about 16 MB combined with gzip in 0.9.7). The browser fetches `fleet.pck` and `tracks.pck` in the background as the menu initializes. All three packs are required for a complete deployment. A saved car other than the default hatchback needs the fleet pack before Home can show it. Opening a feature early displays progress and waits for the relevant content before starting any simulation.
+
+The build uses the Godot 4.4 PCK format. It preserves the original resource bytes, checks every entry and puts the pack hashes into the generated page for cache reuse. After changing assets or export settings, run `python3 tests/web_packs.py` after the web build. Check a fresh profile, a saved car, garage changes, map selection and a race with network throttling.
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.

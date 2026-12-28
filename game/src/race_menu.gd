@@ -81,6 +81,7 @@ func difficulty(i,g):
 	setup(g)
 
 func change_car(i,g):
+	if g.web_assets.pending(g,["fleet"],change_car.bind(i,g)): return
 	slot=i
 	g.showroom_sound(int(g.data.cars[i].model))
 	setup(g)
