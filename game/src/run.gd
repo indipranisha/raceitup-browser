@@ -9,6 +9,23 @@ var chassis
 const Spec=preload("vehicle_spec.gd")
 var model=0
 var random_drive=false
+# The field owns collision order, the shared clock and timing planes.
+var entrant=-1
+var race_result={}
+var safe_cap=INF
+var gates=0
+var finish_us=-1
+
+func nose():
+	return distance+Spec.LENGTH[model]
+
+func ring_pose():
+	tour.before=tour.pos
+	tour.old_yaw=tour.yaw
+	tour.yaw=distance/Tour.R
+	tour.pos=Tour.radial(tour.yaw)*(Tour.R+x)
+	tour.region=Tour.zone(tour.pos)
+
 var prev_distance=0.0
 var prev_x=-5.25
 const HZ = 60
@@ -102,7 +119,8 @@ var clean_before_tick=0.0
 var steer = 0.0
 var events = []
 
-func _init(settings: Dictionary, tier:int, place:int, endless:bool, clock:int, seed_value:int,car_model:int=0):
+func _init(settings: Dictionary, tier:int, place:int, endless:bool, clock:int, seed_value:int,car_model:int=0,driver:int=-1):
+	entrant=driver
 	model=car_model
 	chassis=Handling.new(model)
 	opts = settings.duplicate()
@@ -115,7 +133,7 @@ func _init(settings: Dictionary, tier:int, place:int, endless:bool, clock:int, s
 	cruising = opts.cruise
 	rng.seed = seed_value
 	plate_rng.seed = seed_value ^ 0x504C4154
-	for i in range(2+level):
+	for i in range(2+level if entrant<0 else 0):
 		var lane = [2,1,3,0][i%4]
 		var d = [115.0,64.0,149.0,102.0,-66.0,-112.0][i]
 		traffic.append({"model":(i+1)%5,"d":d,"x":LANES[lane],"lane":lane,"v":0.0,"pass":false,"turn":0,"to":lane,"back":false,"gap":100.0})
@@ -372,9 +390,9 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 			chassis.repair()
 			edge_contact.clear()
 			x = last_safe
-			if tour: tour.restore(self)
+			if tour and entrant<0: tour.restore(self)
 			chassis.sample(self)
-			for t in traffic:
+			for t in (traffic if entrant<0 else []):
 				if not tour and absf(t.d)<maxf(48.,absf(t.v)*3.+8.):
 					recycle(t)
 		if recovery<=120 and recovery%60==0:
@@ -399,7 +417,11 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		elif backward: desired = -8
 		elif cruising: desired = minf(cap,CRUISE[level])
 	var safe = false
-	if (level<2 or opts.assist or opts.get("slow",false)) and desired>0:
+	if entrant>=0:
+		if desired>0 and safe_cap<minf(opts.limit,boosted_speed(desired,1. if shift else boost_power)):
+			safe=true
+			desired=minf(desired,safe_cap)
+	elif (level<2 or opts.assist or opts.get("slow",false)) and desired>0:
 		for t in (tour.vehicles if tour else traffic):
 			if t.v<=0: continue
 			var pace=maxf(0.,t.get("velocity",t.v))
@@ -446,7 +468,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	# Race progress is a position, not accumulated throttle or forward
 	# travel. Backing up must cost the same metres on the way back.
 	var tick_fraction=1.
-	if not roam and dz>0. and distance+dz>=finish_m:
+	if entrant<0 and not roam and dz>0. and distance+dz>=finish_m:
 		# Stop both cars at the line. A crossing after this instant cannot
 		# retroactively cause damage during the unused portion of the tick.
 		tick_fraction=(finish_m-distance)/dz
@@ -463,7 +485,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		rolling = true
 	steer = move_toward(steer,turn,DT*10.0)
 	direction = chassis.steer(self,turn)
-	if tour:
+	if tour and entrant<0:
 		var old_radius=tour.pos.length()
 		tour.drive(self,dz,turn)
 		pickups.advance(self)
@@ -482,6 +504,9 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	if absf(x)>7.25:
 		brush_edge(signf(x))
 	x = clampf(x,-7.25,7.25)
+	if entrant>=0:
+		distance=maxf(-30.,distance)
+		return
 	update_traffic(dz,tick_fraction)
 	pickups.advance(self)
 	# Resolve swept contacts before awarding a finish on the same tick.
@@ -749,7 +774,7 @@ func shield_fade():
 	return .64 if (SHIELD_TICKS-shield)%4<2 else .08
 
 func progress_m():
-	return path if roam else clampf(distance,0.0,finish_m)
+	return path if roam else clampf(nose() if entrant>=0 else distance,0.0,finish_m)
 
 func score():
 	return floori(progress_m())+50*stats.passes+pickups.count*Pickups.VALUE+(tour.found.size()*100+1000*tour.gates+250*tour.passes.size() if tour else 0)

@@ -45,6 +45,11 @@ func build(world,r):
 	ocean.size=Vector2(2200,2200)
 	S.add(street,ocean,Vector3.DOWN*1.35,sea)
 	for i in 10: sector(world,i)
+	if r.entrant>=0:
+		# Close the radial turns. All drivers follow the same outer ring.
+		for i in 10:
+			close_link(world,(i+.5)*T)
+			if i in Tour.PASSES: close_link(world,(i+Tour.PASS_OFFSET)*T)
 	for p in r.tour.stars:
 		var star=Art.piece(Art.STAR)
 		street.add_child(star)
@@ -277,6 +282,19 @@ func roof_trim(parent,p,h,a,id,floors):
 			S.box(parent,p+Vector3(0,h*.5,j).rotated(Vector3.UP,a),Vector3(10.28,h,.14),"#c1cacf",Vector3(0,a,0))
 			S.box(parent,p+Vector3(j,h*.5,0).rotated(Vector3.UP,a),Vector3(.14,h,10.28),"#c1cacf",Vector3(0,a,0))
 
+func close_link(world,a):
+	var block=world.group(street)
+	block.position=Tour.point(Tour.radial(a)*(Tour.R-8.4))
+	block.rotation.y=a
+	for j in range(-5,6):
+		var z=j*1.25
+		S.box(block,Vector3(0,.63,z),Vector3(.42,1.,1.25),"#ff6543" if j%2 else "#ffffff")
+	for j in [-4,0,4]:
+		S.box(block,Vector3(0,1.67,j),Vector3(.34,1.25,1.8),"#09152c")
+		for sign_y in [-1,1]:
+			S.box(block,Vector3(.2,1.67+.22*sign_y,j),Vector3(.1,.22,.85),"#ffe34b",Vector3(-sign_y*.6,0,0))
+	S.batch(block)
+
 func draw(r,tier):
 	var tour=r.tour
 	var hour=r.world/60.0
@@ -295,4 +313,4 @@ func draw(r,tier):
 			n.position.y=Tour.rise(tour.stars[i])+1.65+(0.0 if r.opts.reduced else .14*sin(r.world*.041+i))
 	gate.position=Tour.point(Tour.gate(tour.next_gate))
 	gate.rotation.y=(tour.next_gate+.12)*T
-	gate.visible=Tour.gate(tour.next_gate).distance_to(tour.pos)<196
+	gate.visible=r.entrant<0 and Tour.gate(tour.next_gate).distance_to(tour.pos)<196

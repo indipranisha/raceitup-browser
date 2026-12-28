@@ -92,6 +92,27 @@ func pickup_marker(p):
 	diamond.append(diamond[0])
 	draw_polyline(diamond,Color("#503000"),1.4,true)
 
+func rival_markers(c,player):
+	var occupied=[player]
+	for t in road.traffic:
+		if t.hidden: continue
+		var p=c+t.pos*.157 if road.tour else map_point(clampf(t.d,-52.,134.),t.x)
+		p=c+(p-c).limit_length(74.)
+		for step in 12:
+			var crowded=false
+			for spot in occupied:
+				if p.distance_squared_to(spot)<324.: crowded=true
+			if not crowded: break
+			p=c+(p-c).rotated(.28)
+			if (p-c).length()<36.: p+=Vector2(19.,0.)
+		if not road.tour and (t.d>134. or t.d< -52.):
+			var dir=Vector2.UP if t.d>0 else Vector2.DOWN
+			var tip=p+dir*15.
+			draw_colored_polygon(PackedVector2Array([tip,tip-dir*5.+Vector2.LEFT*5.,tip-dir*5.+Vector2.RIGHT*5.]),Color(t.color))
+		occupied.append(p)
+		draw_circle(p,9.,Color(t.color),true,-1,true)
+		draw_string(FONT,p+Vector2(-8,5),str(t.id),HORIZONTAL_ALIGNMENT_CENTER,16,13,Color("#09152c"))
+
 func route_map():
 	var c=MAP_CENTRE
 	draw_circle(c,90,Color("#03152ace"),true,-1,true)
@@ -99,6 +120,15 @@ func route_map():
 	for a in 16:
 		var d=Vector2.from_angle(a*TAU/16)
 		draw_line(c+d*85,c+d*(79 if a%4==0 else 82),Color("#96bbd399"),1.5,true)
+	if tour and road.entrant>=0:
+		draw_arc(c,66,0,TAU,80,Color("#8ac3d9"),8,true)
+		for i in 10: draw_circle(c+tour.radial(i*tour.STEP)*66,3,Color.WHITE)
+		for item in road.pickups.nearby: pickup_marker(c+tour.radial(item.at.y/tour.R)*66.)
+		draw_line(c+Vector2(59,0),c+Vector2(73,0),Color.WHITE,4)
+		var arrow=c+tour.pos*.157
+		rival_markers(c,arrow)
+		marker(arrow,-tour.yaw,Color("#00cffa"))
+		return
 	if tour:
 		for radius in [tour.R,tour.INNER]:
 			draw_arc(c,radius*.157,0,TAU,72,Color("#8ac3d9"),5,true)
@@ -150,7 +180,10 @@ func route_map():
 	for item in road.pickups.nearby:
 		var p=map_point(item.at.y-road.distance,item.at.x)
 		if p.distance_squared_to(c)<68.*68.: pickup_marker(p)
+	if road.entrant>=0:
+		rival_markers(c,map_point(0,road.x))
 	for t in road.traffic:
+		if road.entrant>=0: break
 		if t.d < -56. or t.d>144.: continue
 		var p=map_point(t.d,t.x)
 		if p.distance_squared_to(c)>69.*69.: continue

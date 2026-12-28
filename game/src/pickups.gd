@@ -29,12 +29,12 @@ func placement(index,route):
 	return Vector2(lanes[slot]*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
 
 func refresh(r):
-	var progress = r.path if r.tour else r.distance
+	var progress = r.path if r.tour and r.entrant<0 else r.distance
 	var index = floori(progress/SPACING)
 	if index==cell: return
 	cell=index
 	nearby.clear()
-	if r.tour:
+	if r.tour and r.entrant<0:
 		# The player can take either ring or any connector. Project the next
 		# globe onto the road being driven at the start of this interval.
 		var p=placement(index,r.route)
@@ -43,19 +43,20 @@ func refresh(r):
 	for i in range(maxi(0,cell-1),cell+3):
 		if claimed.has(i): continue
 		var p=placement(i,r.route)
+		if r.tour and r.entrant>=0 and i>=26: continue
 		if r.roam or p.y<r.finish_m:
 			nearby.append({"id":i,"at":p})
 
 func advance(r):
 	refresh(r)
 	if r.recovery: return
-	var a=r.tour.before if r.tour else Vector2(r.prev_x,r.prev_distance)
-	var b=r.tour.pos if r.tour else Vector2(r.x,r.distance)
+	var a=r.tour.before if r.tour and r.entrant<0 else Vector2(r.prev_x,r.prev_distance)
+	var b=r.tour.pos if r.tour and r.entrant<0 else Vector2(r.x,r.distance)
 	if a==b or r.speed<=0: return
 	for item in nearby:
 		var closest=Geometry2D.get_closest_point_to_segment(item.at,a,b)
 		if closest.distance_squared_to(item.at)>1.6*1.6: continue
-		if not r.tour: claimed[item.id]=true
+		if not r.tour or r.entrant>=0: claimed[item.id]=true
 		nearby.erase(item)
 		count+=1
 		last_tick=r.elapsed

@@ -173,6 +173,7 @@ func valid(v):
 
 func valid_scores(v):
 	if not v is Dictionary or not v.get("records") is Dictionary or not v.get("stamps") is Array or not index_ok(v.get("unlocked",0),4): return false
+	if not valid_competition(v.get("competition",{})): return false
 	for stamp in v.stamps:
 		if not index_ok(stamp,Run.COURSES.size()*Run.LEVELS.size()-1) or v.stamps.count(stamp)!=1: return false
 	for record_set in v.records.values():
@@ -228,12 +229,13 @@ func switch_player(raw):
 		if name.nocasecmp_to(existing)==0: name=existing
 	if data.player==name: return save()
 	var old=data.player
-	var prior={"records":data.records,"stamps":data.stamps,"unlocked":data.unlocked}
+	var prior={"competition":data.get("competition",{}),"records":data.records,"stamps":data.stamps,"unlocked":data.unlocked}
 	var next=data.others.get(name)
 	# The first named player inherits the old single-driver save.
 	if old:
 		data.others[old]=prior
 		data.others.erase(name)
+		data.competition=next.get("competition",{}) if next else {}
 		data.records=next.records if next else {}
 		data.stamps=next.stamps if next else []
 		data.unlocked=int(next.unlocked) if next else 0
@@ -244,6 +246,7 @@ func switch_player(raw):
 	data.player=old
 	data.others.erase(old)
 	if next: data.others[name]=next
+	data.competition=prior.competition
 	data.records=prior.records
 	data.stamps=prior.stamps
 	data.unlocked=prior.unlocked
@@ -269,7 +272,54 @@ func count(level):
 		if data.stamps.has(Run.stamp(level,j)): n += 1
 	return n
 
+func valid_competition(book):
+	if not book is Dictionary: return false
+	if book.is_empty(): return true
+	if not book.get("bests") is Dictionary: return false
+	for field in ["starts","wins","shared","podiums","finishes","withdrawals"]:
+		if not index_ok(book.get(field),2147483647): return false
+	for key in book.get("bests",{}):
+		var entry=book.bests[key]
+		if not entry is Dictionary or not index_ok(entry.get("place"),5) or entry.place<1: return false
+		if not number(entry.get("time")) or entry.time<=0: return false
+	if not book.has("last"): return true
+	var result=book.last
+	if not result is Dictionary or not result.get("key") is String: return false
+	var bounds={"car":8,"route":7,"tier":4,"difficulty":2,"day":2}
+	for field in bounds:
+		if not index_ok(result.get(field),bounds[field]): return false
+	return number(result.get("length")) and int(result.length) in Run.LENGTHS
+
+func begin_competition(r):
+	var info=r.race_result
+	if info.has("id"): return
+	if not data.has("competition") or not data.competition:
+		data.competition={"starts":0,"finishes":0,"wins":0,"shared":0,"podiums":0,"withdrawals":0,"bests":{}}
+	var book=data.competition
+	book.starts=int(book.get("starts",0))+1
+	info.id=book.starts
+	book.last=info.duplicate()
+
+func record_competition(r):
+	var info=r.race_result
+	if info.has("id") and not info.has("recorded"):
+		var book=data.competition
+		info.recorded=true
+		if r.finished:
+			book.finishes+=1
+			if info.place==1:
+				if info.tie==1: book.wins+=1
+				else: book.shared+=1
+			if info.place<=3: book.podiums+=1
+			var best=book.bests.get(info.key,info)
+			info.best=not book.bests.has(info.key) or info.time<best.time
+			book.bests[info.key]={"place":mini(best.place,info.place),"time":mini(best.time,info.time)}
+		else: book.withdrawals+=1
+		book.last=info.duplicate()
+	return {"saved":save(),"wins":[]}
+
 func record(r):
+	if r.entrant>=0: return record_competition(r)
 	if not r.random_drive: data.clock = r.world
 	var improved = []
 	if r.active>0 and (r.roam or r.finished):

@@ -324,7 +324,7 @@ func driving(d,run,viewport,progress=Callable()):
 	stage.add_child(sparks)
 	pickup_view=preload("pickup_view.gd").new()
 	stage.add_child(pickup_view)
-	pickup_view.build(map)
+	pickup_view.build(map,run.entrant>=0)
 	if run.tour:
 		tour_view=preload("tour_view.gd").new()
 		tour_view.build(self,run)
@@ -340,7 +340,11 @@ func driving(d,run,viewport,progress=Callable()):
 	for j in run.traffic.size():
 		var ai = Car.new()
 		stage.add_child(ai)
-		ai.build(Car.design(run.traffic[j].model),true)
+		var design=Car.design(run.traffic[j].model)
+		if run.entrant>=0:
+			design.body=run.traffic[j].color
+			design.stripes=j%2==0
+		ai.build(design,true)
 		others.append(ai)
 		if progress.is_valid():
 			ai.visible=false
@@ -397,15 +401,18 @@ func draw_race(r,view,dt):
 		for i in others.size():
 			var t=r.traffic[i]
 			var n=others[i]
-			n.visible=t.pos.distance_squared_to(spot)<38000
+			n.visible=not t.get("hidden",false) and t.pos.distance_squared_to(spot)<38000
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
+			if r.entrant>=0:
+				n.lacquer.set_shader_parameter("protection",t.shield)
+				n.lacquer.set_shader_parameter("shield_fade",t.fade)
 			var point_now=t.before.lerp(t.pos,fraction)
 			n.position=Tour.point(point_now)+Vector3.UP*(.15+.009*(point_now.length()-Tour.R))
-			n.look_at(n.position+Tour.point(point_now+Tour.facing(t.orbit)*signf(t.v))-Tour.point(point_now))
+			n.look_at(n.position+Tour.point(point_now+Tour.facing(t.orbit)*(1. if r.entrant>=0 else signf(t.v)))-Tour.point(point_now))
 			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
 			if n.near_wheels(t.pos.distance_to(spot),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,0)
-			n.lights(r.lamps or r.world<2700 or r.world>=20700,false)
+			n.lights(r.lamps or r.world<2700 or r.world>=20700,t.get("brake",false))
 	else:
 		scenery.road.set_shader_parameter("travel",fposmod(last,200.))
 		scenery.road.set_shader_parameter("phase",Vector2(fposmod(last/58.,TAU),fposmod(last/103.,TAU)))
@@ -431,9 +438,12 @@ func draw_race(r,view,dt):
 			var t = r.traffic[i]
 			var n = others[i]
 			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
-			n.visible = offset<152. and offset> -behind
+			n.visible = not t.get("hidden",false) and offset<152. and offset> -behind
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
+			if r.entrant>=0:
+				n.lacquer.set_shader_parameter("protection",t.shield)
+				n.lacquer.set_shader_parameter("shield_fade",t.fade)
 			var lane_x=lerpf(t.get("old_x",t.x),t.x,fraction)
 			var slope=Handling.crossfall(last+offset,map)
 			n.position = road_at(last+offset)+Vector3(lane_x,.018+lane_x*slope,0)
@@ -441,7 +451,7 @@ func draw_race(r,view,dt):
 			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
 			n.rotate_object_local(Vector3.BACK,slope*signf(t.v))
 			if n.near_wheels(absf(offset),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,clampf((t.x-t.get("old_x",t.x))*20,-1,1)*signf(t.v))
-			n.lights(r.lamps or r.world<2700 or r.world>=20700,absf(t.get("velocity",t.v))<absf(t.v)*0.8,r.indicator(t))
+			n.lights(r.lamps or r.world<2700 or r.world>=20700,t.get("brake",false) or absf(t.get("velocity",t.v))<absf(t.v)*0.8,r.indicator(t))
 	var ease=1.0-exp(-dt*14)
 	turn=lerpf(turn,r.direction,ease)
 	var movement=.4 if r.opts.reduced else 1.
@@ -479,7 +489,11 @@ func draw_race(r,view,dt):
 	elif view==2:
 		hood.get_child(0).material_override.emission_energy_multiplier=fade*.75
 	finish.visible = not r.roam and r.finish_m-last<175.0
-	if finish.visible:
+	if r.tour and r.entrant>=0:
+		finish.visible=absf(wrapf(last,-r.finish_m*.5,r.finish_m*.5))<175.
+		finish.position=Tour.point(Tour.radial(0.)*Tour.R)+Vector3.UP*.14
+		finish.rotation.z=.009
+	elif finish.visible:
 		# All selectable finishes lie at a section centre. Follow the
 		# same chord as the asphalt so the stripe sits flush on bends.
 		var a=point(r.finish_m-10)

@@ -21,7 +21,7 @@ static func piece(id):
 	n.shaded=false
 	return n
 
-func build(route):
+func build(route,closed=false):
 	var fade=Gradient.new()
 	fade.offsets=PackedFloat32Array([0,.45,.74,1])
 	fade.colors=PackedColorArray([Color("#110a08a0"),Color("#17101e81"),Color("#ffac402e"),Color.TRANSPARENT])
@@ -33,7 +33,7 @@ func build(route):
 	texture.use_hdr=false
 	texture.width=96
 	texture.height=96
-	for i in (1 if route==5 else 4):
+	for i in (1 if route==5 and not closed else 4):
 		var pivot=Node3D.new()
 		add_child(pivot)
 		pivot.add_child(piece(route))
@@ -54,6 +54,7 @@ func sync(world,r):
 		var item=r.pickups.nearby[i]
 		var p=item.at
 		if r.tour:
+			if r.entrant>=0: p=Tour.radial(p.y/Tour.R)*(Tour.R+p.x)
 			pivot.position=Tour.point(p)+Vector3.UP*.28
 		else:
 			var bank=world.Handling.crossfall(p.y,r.route)

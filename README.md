@@ -4,7 +4,15 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-**0.9.5** adds smoother bodywork, new wheels and brake hardware, a seated driver, revised cockpit trim and a version label on the loading logo. The browser build shares the desktop vehicle assets. Low uses simplified window shading while driving.
+## New in 0.9.6 · Race Against Computer
+
+Choose **Drive → Race Against Computer** to race four CPU drivers on any map. Pick Low, Medium or High, choose your car and select **Start Race**. On World Tour, follow the outer ring through ten gates. The other seven courses offer 1, 2, 3 or 5 km.
+
+**Rematch** keeps the same grid. **New Race** reshuffles it. Check **Race records** in setup for your best results. Solo Race and Free Roam keep their own progress.
+
+## Previous versions
+
+**0.9.5** added smoother bodywork, new wheels and brake hardware, a seated driver, revised cockpit trim and a version label on the loading logo. The browser build shares the desktop vehicle assets. Low uses simplified window shading while driving.
 
 In **0.9.4**, you can retry a failed save or continue with changes held for the session. A later successful save includes those changes. Keep this tab open until the save succeeds. Traffic allows more room at speed, rechecks lane changes and handles simultaneous contacts in World Tour.
 
@@ -14,7 +22,7 @@ Press **V** or tap the camera button to cycle through Chase, Cockpit, Bonnet, Bu
 
 Desktop and browser builds share the same traffic prediction, impact response, assisted braking, shield timing and vehicle assets. Regional ambience fades between locations. Browser audio uses Godot.
 
-Choose **Drive → Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
+Choose **Drive → Solo Race → Car World → Play** for the tyre arch, pit garages and moving coaster. The other six courses are Sunny Coast, Orchard Hills, Pine Valley, Rainbow Town, Snowcap Pass and Candy Circuit. World Tour remains separate. Returning players keep their stamps and unlocked levels.
 
 ### Engine sounds
 

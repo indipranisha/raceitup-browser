@@ -10,6 +10,7 @@ const TEAL = "#00a5ac"
 const FONT = preload("res://assets/russo.ttf")
 const BODY = preload("res://assets/nunito.ttf")
 const ICONS = {
+"rivals":'<path d="M19 22L23 10H41L45 22V34H19ZM24 21H40L38 15H26Z M1 38L6 26H15V33H10L8 38H15V52H1ZM49 26H58L63 38V52H49V38H56L54 33H49ZM18 49L23 37H41L46 49V60H18ZM24 48H40L38 42H26Z" fill-rule="evenodd"/>',
 "reverse":'<path d="M10 20L32 42L54 20M9 55H55" fill="none" stroke="white" stroke-width="7"/>',
 "brake":'<g stroke="white" stroke-width="5" fill="none"><circle cx="32" cy="32" r="18"/><path d="M12 12Q-4 32 12 52M52 12Q68 32 52 52M32 21V35M32 39V44"/></g>',
 "accelerate":'<path d="M10 33L32 12L54 33M10 53L32 32L54 53" fill="none" stroke="white" stroke-width="8"/>',

@@ -400,10 +400,30 @@ func mix_motor(r,db):
 	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-12.*clutch-(0. if driving else 14.) if r.gear else -80.
 	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-(0. if driving else 5.) if r.gear else -80.
 
+var rivals=[]
+func mix_rivals(r,db):
+	var racing=r!=null and r.entrant>=0 and db> -70
+	if racing and rivals.is_empty():
+		for t in r.traffic: rivals.append(play("engine_"+MOTORS[t.model]+"_exhaust",1.,-80))
+	for i in rivals.size():
+		var voice=rivals[i]
+		voice.volume_db=-80
+		if not racing: continue
+		var t=r.traffic[i]
+		var distance=absf(t.d)
+		if t.hidden or distance>55.: continue
+		var clip=sample("engine_"+MOTORS[t.model]+"_exhaust")
+		if voice.stream!=clip:
+			voice.stream=clip
+			voice.play()
+		voice.pitch_scale=clampf(t.rpm/2400.,.5,2.8)
+		voice.volume_db=db+TRIM_DB[t.model]-24.-distance*.65
+
 func drive(r):
 	if closing: return
 	var db = -80.0 if prefs.mute or not prefs.sound or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
 	mix_motor(r,db)
+	mix_rivals(r,db)
 	road_noise.volume_db = db-36
 	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
 	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80

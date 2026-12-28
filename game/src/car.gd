@@ -267,7 +267,7 @@ func set_plate(t):
 	var digits=str(plate_number)
 	for plate in [$FrontPlate,$RearPlate]:
 		plate.get_node("City").text=t.city
-		plate.get_node("Number").text=digits.left(3)+" "+digits.right(3)
+		plate.get_node("Number").text="NO. %d"%t.id if t.has("id") else digits.left(3)+" "+digits.right(3)
 
 # Independent of the editable atlas.
 func mount_plate():
