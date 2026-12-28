@@ -66,33 +66,55 @@ class Model:
         return obj
 
 def wheels(idx):
-    m=Model();rubber='20232a';dark='252830m';alloy=['c9d3d9m','aab1bbm','9a9b99m','d2d8dcm','c1c6c7m'][idx]
-    profile=[(-.36,.61),(-.38,.78),(-.35,.92),(-.30,.986)]
-    for x in [-.195,-.066,.066,.195]:profile += [(x-.028,1),(x-.015,.966),(x+.015,.966),(x+.028,1)]
-    profile += [(.30,.986),(.35,.92),(.38,.78),(.365,.66)]
-    m.turn((0,0,0),profile,rubber,72,0)
-    for sign in [-1,1]:
-        for i in range(72):
-            a=tau*i/72
-            m.bar((.29*sign,.992*cos(a),.992*sin(a)),(.011*sign,.993*cos(a+.05),.993*sin(a+.05)),.009,'101218',4)
-    m.turn((0,0,0),[(.34,.66),(.378,.684),(.411,.671),(.411,.61),(.37,.60),(.32,.60)],alloy,72,0)
-    m.bar((-.35,0,0),(.262,0,0),.65,dark,64)
-    m.bar((.264,0,0),(.29,0,0),.504,'65686cm',56)
-    for i in range(30):
-        a=tau*i/30
-        for r in (.416,.464):
-            m.bar((.29,r*cos(a),r*sin(a)),(.298,r*cos(a),r*sin(a)),.014,dark,6)
-    count=[5,6,8,10,7][idx]
+    """Normalised rolling radius. Positive X is the outboard face."""
+    m=Model()
+    rubber,shadow,graphite,bright='191b20','0a0c10','444a53m','d5dde4m'
+    alloy=['959eacm','808996m','717882m','aeb7c0m','9fa7acm'][idx]
+    def lathe(profile,mat=graphite,n=64):
+        m.turn((0,0,0),profile,mat,n,0)
+    def polar(x,r,a):
+        return (x,r*cos(a),r*sin(a))
+    shoulder=[(.32,.971),(.35,.938),(.373,.866),(.381,.796),(.377,.754),(.36,.685)]
+    profile=[(-x,r) for x,r in reversed(shoulder)]
+    for x in [-.19,-.062,.062,.19]:
+        profile += [(x-.028,.998),(x-.016,.963),(x+.016,.963),(x+.028,.998)]
+    lathe(profile+shoulder,rubber,80)
+    for x,r in [(.378,.833),(.377,.768),(.368,.892)]:
+        lathe([(x,r+.008),(x+.005,r),(x,r-.007)],rubber)
+    for side in (-1,1):
+        for i in range(56):
+            a=i*tau/56
+            m.bar(polar(.31*side,.977,a),polar(.219*side,.998,a+.055),.009,shadow,4)
+    lathe([(-.36,.686),(.364,.702),(.388,.72),(.39,.701),(.386,.653),(.349,.624),(-.35,.624)],graphite)
+    lathe([(.376,.716),(.392,.715),(.397,.701),(.396,.688)],bright)
+    m.bar((-.345,0,0),(.21,0,0),.635,shadow,48)
+    m.bar((.222,0,0),(.25,0,0),.54,'888b90m',56)
+    for r in (.342,.5,.53):
+        lathe([(.25,r+.005),(.253,r),(.25,r-.005)])
+    for i in range(22):
+        for j in range(3):
+            p=polar(.25,.39+j*.053,i*tau/22+j*.066)
+            m.bar(p,(.255,*p[1:]),.014,shadow,6)
+    m.bar((.25,0,0),(.284,0,0),.318,graphite,40)
+    count=[5,5,6,7,5][idx]
+    # Cast split spokes with recessed web, machined face and turned bevels.
     for i in range(count):
         a=i*tau/count
-        for side in [-1,1]:
-            b=a+side*(.19 if idx<2 else .105)
-            m.bar((.375,.127*cos(a),.127*sin(a)),(.383,.64*cos(b),.64*sin(b)),.056 if idx!=3 else .035,alloy,7,.029)
-    m.bar((.294,0,0),(.414,0,0),.203,alloy,36)
-    m.bar((.415,0,0),(.432,0,0),.102,dark,36)
+        for s in (-1,1):
+            rows=[]
+            for x,r,angle,width in [(.356,.15,.22,.228),(.379,.306,.137,.142),
+                                   (.41,.46,.134,.091),(.405,.664,.254,.067),(.387,.702,.28,.063)]:
+                b=a+s*angle*5/count+(.06 if idx in (1,4) else -.025)*(r-.15)*3
+                rows.extend(polar(x+dx,r,b+k*width) for dx,k in
+                            [(-.075,-1),(-.012,-1),(0,-.68),(0,.68),(-.012,1),(-.075,1)])
+            for j,c in enumerate([graphite,alloy,bright,alloy,graphite,graphite]):
+                m.add(rows,[(k+j,k+(j+1)%6,k+6+(j+1)%6,k+6+j) for k in range(0,24,6)],c,True)
+    lathe([(.276,.2),(.365,.225),(.378,.203),(.38,.116),(.397,.105),(.4,.002)],alloy)
+    m.bar((.395,0,0),(.408,0,0),.094,shadow,28)
     for i in range(5):
-        a=tau*i/5
-        m.bar((.414,.146*cos(a),.146*sin(a)),(.436,.146*cos(a),.146*sin(a)),.024,dark,6)
+        p=polar(.378,.155,i*tau/5+.29)
+        m.bar(p,(.386,*p[1:]),.043,shadow,12)
+        m.bar(p,(.404,*p[1:]),.025,bright,6)
     m.build('Forged wheel')
     export(OUT/f'wheel{idx}.glb')
 
@@ -129,18 +151,21 @@ def fair_panels(mesh):
     # Only move along the normal. Reject differently oriented surfaces
     # and bound displacement to keep the arches and window trim in place.
     original=pos.copy()
-    for _ in range(3):
+    # Two scales remove broad dents followed by small scan ripples. Only move
+    # vertices on a common tangent plane. Preserve the edges of chrome trim.
+    for span in (.057,.052,.046,.04,.034):
         normal=normals()
         align=dot(normal[row],normal[col])
         delta=dot(pos[col]-pos[row],normal[row])
-        weight=np.exp(-.5*((dist/.037)**2+(delta/.009)**2))*np.clip((align-.67)/.29,0,1)
-        pos+=normal*(.48*weighted(delta,weight).clip(-.003,.003))[:,None]
+        weight=np.exp(-.5*((dist/span)**2+(delta/.011)**2))*np.clip((align-.67)/.29,0,1)
+        correction=.53*weighted(delta,weight).clip(-.003,.003)
+        pos+=normal*correction[:,None]
     mesh.vertices.foreach_set('co',pos.astype(np.float32).ravel())
     mesh.update()
     # Bilateral normal filtering keeps crisp folds between broad panels.
     normal=normals()
     delta=dot(pos[col]-pos[row],normal[row])
-    spatial=np.exp(-.5*((dist/.056)**2+(delta/.019)**2))
+    spatial=np.exp(-.5*((dist/.067)**2+(delta/.021)**2))
     for _ in range(3):
         align=dot(normal[row],normal[col])
         weight=spatial*np.clip((align-.72)/.24,0,1)

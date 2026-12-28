@@ -16,6 +16,8 @@ const Vinyl = preload("vinyl.gd")
 const BLACK = "#121a27"
 var wheels = []
 var shell
+var glazing: ShaderMaterial
+var seat: Node3D
 var lacquer
 var model
 var rest_height=0.0
@@ -47,6 +49,13 @@ func wheel(side,z,cheap):
 		spin.add_child(forged)
 		forged.scale=Vector3(1.21 if model==6 else 1.0,1,1)*radius
 		forged.rotation.y=PI if side<0 else 0.0
+		# The caliper steers and follows suspension travel but never spins with the rotor.
+		var caliper=Node3D.new()
+		pivot.add_child(caliper)
+		caliper.scale=forged.scale
+		var enamel=S.paint("#bd3016" if model in [5,6,8] else "#82766e",.29,.37)
+		S.oval(caliper,Vector3(side*.288,.05,.45),Vector3(.044,.227,.111),enamel)
+		S.box(caliper,Vector3(side*.327,.053,.451),Vector3(.01,.175,.045),S.paint("#252831",.31,.59))
 		return
 	var rot=Vector3(0,0,PI/2)
 	var alloy=S.paint("#aab2bb",0.26,0.72)
@@ -60,7 +69,7 @@ func wheel(side,z,cheap):
 	S.cyl(spin,p*1.21,radius*0.18,0.018,alloy,-1,12,rot)
 	S.batch(spin)
 
-func build(d,cheap=false):
+func build(d,cheap=false,detailed=true):
 	model=int(d.model)
 	height=Spec.HEIGHT[model]
 	length_z=Spec.LENGTH[model]
@@ -111,6 +120,7 @@ func build(d,cheap=false):
 		mount_traffic_plates()
 	else:
 		mount_plate()
+		if model<5: undercarriage(axle)
 		apply_art(d)
 		for side in [-1,1]:
 			var beam=SpotLight3D.new()
@@ -123,28 +133,71 @@ func build(d,cheap=false):
 			add_child(beam)
 			beams.append(beam)
 			if model!=6 or side==1: fit_exhaust(side)
-		if model==6: open_wheel_driver()
-	var shade=StandardMaterial3D.new()
-	shade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	shade.albedo_color=Color(0.012,0.014,0.021,0.66)
-	var contact=S.oval(self,Vector3(0,0.012,0),Vector3(metres.x,0.01,length_z*1.045),shade)
+		if model==6 or detailed: mount_pilot(params)
+	var shade=ShaderMaterial.new()
+	shade.shader=preload("contact.gdshader")
+	var patch=PlaneMesh.new()
+	patch.size=Vector2(metres.x*2.64,length_z*2.33)
+	shade.set_shader_parameter("footprint",patch.size*.5)
+	shade.set_shader_parameter("track",absf(wheels[0][0].position.x))
+	shade.set_shader_parameter("axles",Vector2(axle.x,axle.y)*length_z)
+	var contact=S.add(self,patch,Vector3.UP*.012,shade)
 	contact.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lights(false,false)
 
-func open_wheel_driver():
-	var pilot=Node3D.new()
+func mount_pilot(params):
+	var open=model==6
+	var pilot=(preload("res://assets/coachwork/single_seater.glb") if open else preload("res://assets/coachwork/pilot.glb")).instantiate()
 	pilot.name="Pilot"
 	add_child(pilot)
-	pilot.position=Vector3(0,.734+rest_height,.158)
-	var visor=S.paint("#0b1d32",.13,.77)
-	var ivory=S.paint("#f3eee0",.23,.25)
-	var stripe=S.paint("#e94619",.31,.24)
-	S.oval(pilot,Vector3(0,-.11,.053),Vector3(.234,.084,.149),S.paint("#141e32"))
-	S.oval(pilot,Vector3.ZERO,Vector3(.136,.151,.162),ivory)
-	S.oval(pilot,Vector3(0,.015,-.046),Vector3(.14,.063,.14),visor)
-	S.oval(pilot,Vector3(0,.029,.001),Vector3(.059,.127,.163),stripe)
-	S.oval(pilot,Vector3(0,-.051,.008),Vector3(.133,.023,.157),stripe)
-	S.batch(pilot)
+	if open:
+		pilot.position=Vector3(0,.734+rest_height,.158)
+		return
+	# Eye heights and seat rails are in chassis coordinates, independent of tyre size.
+	var eye_height=[1.25,1.47,1.54,1.17,1.54,1.044,0.,1.21,1.305][model]
+	var rail=[.045,-.08,-.38,-.035,-.21,.066,0.,.012,-.015][model]
+	pilot.position=Vector3(-.39,eye_height+rest_height,rail)
+	if model==5: pilot.scale.y=.9
+	seat=pilot
+	glazing=ShaderMaterial.new()
+	glazing.shader=preload("glass.gdshader")
+	for key in params: glazing.set_shader_parameter(key,params[key])
+	glazing.set_shader_parameter("artwork",lacquer.get_shader_parameter("artwork"))
+	set_cabin_detail(true)
+
+func set_cabin_detail(enabled):
+	# Auto can step down mid-race. Keep the seat hidden below the exterior
+	# root so switching cameras cannot accidentally re-enable it on Low.
+	if not glazing: return
+	for mesh in seat.get_children(): mesh.visible=enabled
+	lacquer.set_shader_parameter("glazed",enabled)
+	lacquer.next_pass=glazing if enabled else null
+
+func undercarriage(axle):
+	# Cover the open underside of the scanned bodies. Half shafts stop
+	# just inside the hubs, leaving the tyre independent of suspension travel.
+	var frame=Node3D.new()
+	add_child(frame)
+	frame.position.y=rest_height
+	var steel=S.paint("#21242a",.62,.29)
+	var height=[.234,.345,.45,.223,.25][model]
+	var width=Spec.WIDTH[model]-.34
+	S.box(frame,Vector3(0,height+.041,0),Vector3(width*1.94,.102,length_z*1.56),steel)
+	for z in [axle.x,axle.y]:
+		C.line(frame,Vector3(-width-.12,axle.z,z*length_z),Vector3(width+.12,axle.z,z*length_z),.046,steel,12)
+		for side in [-1,1]:
+			S.cyl(frame,Vector3(side*width,axle.z,z*length_z),axle.z*1.04,.035,steel,-1,36,Vector3(0,0,PI/2))
+	if model in [1,2]:
+		for side in [-1,1]:
+			var x=side*(Spec.WIDTH[model]-.043)
+			var step_y=height-.043
+			S.box(frame,Vector3(x,step_y,-.08),Vector3(.175,.058,1.92),steel)
+			C.line(frame,Vector3(x+side*.085,step_y,-1.04),Vector3(x+side*.085,step_y,.88),.014,S.paint("#abb1bc",.28,.73),12)
+	if model==2:
+		for side in [-1,1]:
+			C.line(frame,Vector3(side*.52,1.744,.37),Vector3(side*.52,1.86,.37),.032,steel,12)
+		C.line(frame,Vector3(-.62,1.852,.37),Vector3(.62,1.852,.37),.035,steel,16)
+	S.batch(frame)
 
 func fit_exhaust(side):
 	# Locate the mouth of each outlet in body space. Formula uses one central tip.
@@ -156,6 +209,9 @@ func fit_exhaust(side):
 	var rot=Vector3(PI/2,0,0)
 	S.cyl(self,tip-Vector3.BACK*.09,radius,.18,S.paint("#706960",.22,.82),-1,24,rot)
 	S.cyl(self,tip,radius*.81,.005,S.paint("#100e11"),-1,24,rot)
+	if model<5:
+		var elbow=tip+Vector3.FORWARD*.158
+		C.line(self,elbow,elbow+Vector3(-side*.14,.17,-.29),radius*.92,S.paint("#38383a",.39,.57),14)
 	var plume=Node3D.new()
 	add_child(plume)
 	plume.position=tip

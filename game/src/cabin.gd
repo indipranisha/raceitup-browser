@@ -10,6 +10,7 @@ var gear
 var accent
 var top
 var spokes=[]
+var open_cockpit=false
 var mirror_mount
 var finish
 var dash
@@ -36,6 +37,14 @@ func build(d):
 		finish.uv1_triplanar=true
 		finish.uv1_scale=Vector3.ONE*0.97
 	var variant=int(d.model)
+	open_cockpit=variant==6
+	if variant in [5,6]:
+		finish=ShaderMaterial.new()
+		finish.shader=preload("carbon.gdshader")
+	elif variant==8:
+		finish=S.paint("#404959",.32,.56)
+	elif model in [1,3,4]:
+		finish.albedo_color=finish.albedo_color.darkened(.38)
 	var hue=["#63e5ff","#ffbb71","#f79454","#84bfff","#76fbaa","#ff5941","#baff64","#ffcb82","#73e1ff"][variant]
 	leather.albedo_color=Color(["#262a31","#332b27","#303437","#282831","#363a42","#201f24","#191e23","#332925","#232935"][variant])
 	var glow=S.paint(hue,0.26,0.04,0.86)
@@ -47,7 +56,7 @@ func build(d):
 	fill.omni_range=1.06
 	fill.light_cull_mask=2
 	add_child(fill)
-	var pos=[-0.434,-0.41,-0.426,-0.46,-0.385][model]
+	var pos=[-.252,-.235,-.246,-.268,-.226][model]
 	var vents=[3,2,2,4,3][model]
 	# A-pillar covers and the top windscreen strip frame the clear viewing area.
 	for side in ([] if d.model==6 else [-1,1]):
@@ -57,25 +66,37 @@ func build(d):
 		C.line(self,a-Vector3(0.067*side,0,0),b-Vector3(0.067*side,0,0),0.011,obsidian)
 	if d.model==6:
 		# Protective halo and a low, open cockpit.
-		C.line(self,Vector3(0,-.29,-1.18),Vector3(0,.46,-1.12),.018,obsidian)
+		C.line(self,Vector3(0,-.38,-1.18),Vector3(0,.46,-1.12),.018,obsidian)
 		for side in [-1,1]:
 			C.line(self,Vector3(0,.46,-1.12),Vector3(side*1.37,.53,-.91),.049,obsidian)
 	else: S.box(self,Vector3(0,0.69,-1.1),Vector3(2.53,0.14,0.07),leather)
-	mirror_mount=S.box(self,Vector3(0,0.59,-1.06),Vector3(0.06,0.21,0.064),obsidian)
+	mirror_mount=S.box(self,Vector3(0,0.641,-1.06),Vector3(0.068,0.102,0.067),obsidian)
 	mirror_mount.set_meta("keep",true)
-	# Padded dash and passenger trim use real geometry so light moves across the cabin.
-	C.loft(self,[[-0.82,1.79,-1.43,-0.68,0.18],[-0.55,1.77,-1.48,-0.71,0.17],[-0.474,1.73,-1.51,-0.78,0.15],[pos-0.006,1.65,-1.44,-1.01,0.14],[pos+0.014,1.59,-1.41,-1.21,0.08]],leather)
-	S.box(self,Vector3(0,-0.479,-0.76),Vector3(2.3,0.087,0.029),finish)
-	S.box(self,Vector3(0,-0.433,-0.767),Vector3(2.32,0.008,0.024),alloy)
-	S.box(self,Vector3(0,-0.442,-0.748),Vector3(2.32,0.004,0.01),glow)
+	# A continuous crash pad sweeps down into the centre stack. The front lip
+	# sits behind the gauges and the return conceals the bases of the vents.
+	C.loft(self,[[-.84,1.67,-1.47,-.65,.18],[-.53,1.63,-1.51,-.739,.18],
+		[-.432,1.61,-1.52,-.809,.16],[-.367,1.58,-1.53,-.893,.152],
+		[pos-.053,1.56,-1.52,-.903,.14],[pos-.022,1.53,-1.506,-.915,.132],
+		[pos-.005,1.51,-1.492,-.955,.124],[pos+.011,1.49,-1.475,-1.11,.103],
+		[pos+.019,1.44,-1.409,-1.26,.062]],leather,10)
+	C.loft(self,[[-.443,1.49,-.866,-.773,.036],[-.397,1.53,-.924,-.816,.044],
+		[-.382,1.52,-.938,-.842,.037]],finish)
+	for row in [[-.385,-.84,.004,alloy],[-.397,-.815,.0017,glow],[-.444,-.77,.003,obsidian]]:
+		C.line(self,Vector3(-1.34,row[0],row[1]),Vector3(1.34,row[0],row[1]),row[2],row[3])
 	for side in [-1,1]:
-		var p0=Vector3(side*0.85,pos+0.021,-1.322)
-		var p1=Vector3(side*0.11,pos+0.021,-1.339)
-		C.line(self,p0,p1,0.009,obsidian)
-		C.line(self,p0-Vector3(side*0.23,0,-0.014),p0+Vector3(0,0.012,-0.024),0.009,leather)
-		for j in 33:
-			var seam=Vector3(side*(0.011+j*0.032),-0.447,-0.758)
-			S.box(self,seam,Vector3(0.019,0.002,0.003),"#b29d86")
+		var p0=Vector3(side*1.01,pos+.025,-1.34)
+		var p1=Vector3(side*.205,pos+.025,-1.34)
+		if not open_cockpit:
+			C.line(self,p0,p1,.008,obsidian)
+			C.line(self,p0-Vector3(side*.33,0,-.014),p0+Vector3(0,.008,-.024),.009,leather)
+		for j in 56:
+			var seam=Vector3(side*(.011+j*.02),pos-.023,-.914)
+			S.box(self,seam,Vector3(.012,.0016,.002),S.paint("#a49078",.65))
+	# Rounded brow ties the twin instruments to the top pad.
+	C.loft(self,[[-.421,.385,-1.29,-.857,.125],[-.265,.364,-1.273,-.891,.117],
+		[-.171,.337,-1.229,-.918,.098],[-.104,.302,-1.174,-.932,.078],
+		[-.077,.259,-1.141,-.946,.072],[-.063,.193,-1.109,-.968,.049]],
+		leather,12).position.x=-.432
 	var instrument=Node3D.new()
 	add_child(instrument)
 	# The gauges sit above the rim, aligned to the steering column in screen space.
@@ -116,21 +137,40 @@ func build(d):
 		S.cyl(needle,Vector3.BACK*.008,.008,.003,obsidian,-1,32,Vector3(PI/2,0,0))
 		needles.append(needle)
 	S.batch(instrument)
-	for i in vents:
-		var vx=0.23+0.66*(i+0.5)/vents
-		var vent=Vector3(vx,pos-0.017,-0.888)
+	if open_cockpit:
+		# Single seaters carry a switch panel in place of passenger vents.
+		C.loft(self,[[-.384,.309,-.94,-.834,.029],[-.274,.29,-.944,-.843,.043],
+			[-.258,.27,-.936,-.877,.028]],finish).position.x=.552
+		for i in 4:
+			var hub=Vector3(.364+.121*i,-.32,-.847)
+			var color=[accent,alloy,S.paint("#cd431c"),S.paint("#d2b842")][i]
+			S.cyl(self,hub,.038,.053,obsidian,-1,28,Vector3(PI/2,0,0))
+			C.ring(self,hub+Vector3.BACK*.025,.032,.036,color,Vector3(PI/2,0,0))
+			S.cyl(self,hub+Vector3.BACK*.03,.018,.026,color,-1,12,Vector3(PI/2,0,0))
+			for j in 9:
+				var angle=j*PI*1.5/8.-PI*.75
+				S.box(self,hub+Vector3(sin(angle)*.026,cos(angle)*.026,.028),Vector3(.002,.006,.003),alloy,Vector3(0,0,-angle))
+	else:
+		C.loft(self,[[-.387,.312,-.95,-.854,.036],[-.272,.304,-.95,-.855,.038],
+			[-.252,.293,-.949,-.873,.038],[-.242,.264,-.946,-.914,.013]],leather).position.x=.552
+	for i in (0 if open_cockpit else vents):
+		var vx=.284+.512*(i+.5)/vents
+		var vent=Vector3(vx,-.32,-.886)
 		if model in [0,3]:
-			S.cyl(self,vent,0.067,0.074,obsidian,-1,28,Vector3(PI/2,0,0))
-			C.ring(self,vent+Vector3.BACK*0.04,0.059,0.067,alloy,Vector3(PI/2,0,0))
+			S.cyl(self,vent,0.056,0.074,obsidian,-1,28,Vector3(PI/2,0,0))
+			C.ring(self,vent+Vector3.BACK*0.04,0.048,0.056,alloy,Vector3(PI/2,0,0))
 		else:
-			S.box(self,vent,Vector3(0.21,0.105,0.074),obsidian)
+			S.box(self,vent,Vector3(.51/vents,.099,.069),alloy)
+			S.box(self,vent,Vector3(.51/vents-.008,.09,.074),obsidian)
 		S.box(self,vent+Vector3.BACK*.05,Vector3(.032,.012,.011),alloy)
 		for j in 5:
-			var width=0.094 if model in [0,3] else 0.19
-			S.box(self,vent+Vector3(0,0.016*(j-2),0.041),Vector3(width,0.004,0.008),finish)
+			var width=(.091-.009*abs(j-2)) if model in [0,3] else .51/vents-.016
+			S.box(self,vent+Vector3(0,0.015*(j-2),0.041),Vector3(width,0.003,0.012),S.paint("#4e5661",.26,.65))
 	# Cluster and console positions follow each vehicle's cowl and ride height.
 	var p=Vector3(.096,-.277,-.84)
-	S.box(self,p+Vector3(0,-.07,-.072),Vector3(.281,.296,.144),leather)
+	C.loft(self,[[-.324,.176,-.197,.064,.053],[-.167,.16,-.192,.016,.034],
+		[-.092,.152,-.19,.009,.024],[.06,.144,-.185,.007,.019],
+		[.081,.14,-.163,.006,.017],[.089,.123,-.141,-.012,.026]],leather).position=p
 	S.box(self,p,Vector3(0.266,0.161,0.04),alloy)
 	S.box(self,p+Vector3.BACK*0.007,Vector3(0.254,0.151,0.041),obsidian)
 	display=S.label3(self,"0",p+Vector3(-0.04,0.025,0.036),0.060,Vector3.ZERO)
@@ -162,21 +202,26 @@ func build(d):
 			C.line(self,foot-Vector3.UP*0.081,foot+Vector3.UP*0.081,0.012,alloy,14)
 			for sign_y in [-1,1]:
 				S.cyl(self,foot+Vector3.UP*sign_y*0.073,0.014,0.032,obsidian,-1,16,Vector3(PI/2,0,0))
-	if model==3:
-		for k in 12:
-			S.box(self,Vector3(0.26+0.045*k,pos+0.091,-0.986),Vector3(0.038,0.003,0.006),alloy)
 	add_child(wheel)
-	wheel.position=Vector3(-.266,-.358,-.586)
+	wheel.position=Vector3(-.266,-.349,-.586)
 	wheel.rotation.x=-.39
 	var radius=[.159,.17,.176,.163,.181,.157,.149,.164,.169][variant]
-	# Contrasting stitched dash seam, milled door releases and a strip of
-	# shift lamps. Bake static hardware with the rest of the cockpit.
+	# Inset door tops and brushed pulls return around the ends of the dash.
 	for side in [-1,1]:
-		var centre=Vector3(side*.755,-.366,-.818)
-		S.box(self,centre,Vector3(.205,.057,.047),obsidian,Vector3(0,side*.26,0))
-		S.box(self,centre+Vector3(0,.003,.028),Vector3(.158,.012,.012),alloy,Vector3(0,side*.26,0))
-	for j in 94:
-		S.box(self,Vector3((j-47)*.018,-.456,-.743),Vector3(.011,.0017,.001),accent)
+		var wall=Node3D.new()
+		add_child(wall)
+		wall.position=Vector3(side*.966,-.399,-.823)
+		wall.rotation.y=-side*.65
+		C.loft(wall,[[-.35,.278,-.112,.091,.062],[.087,.265,-.112,.078,.061],
+			[.116,.244,-.109,.051,.056],[.129,.204,-.103,-.026,.032]],finish if open_cockpit else leather)
+		if not open_cockpit:
+			C.loft(wall,[[-.021,.116,.054,.083,.012],[.037,.111,.054,.084,.012],
+				[.043,.096,.054,.081,.012]],obsidian)
+			C.line(wall,Vector3(-.094,.023,.082),Vector3(.094,.022,.082),.006,alloy,12)
+			C.line(wall,Vector3(-.18,.086,.079),Vector3(.18,.086,.079),.002,glow)
+		S.batch(wall)
+	for j in 112:
+		S.box(self,Vector3((j-56)*.018,-.46,-.79),Vector3(.01,.0016,.003),finish)
 	if variant in [5,6,8]:
 		for side in [-1,1]:
 			S.box(wheel,Vector3(side*.118,.031,-.026),Vector3(.032,.093,.012),alloy,Vector3(0,0,side*.18))
@@ -192,14 +237,20 @@ func build(d):
 		var a=k*TAU/72.0
 		var pos_k=Vector3(sin(a),cos(a),0)*(radius-0.012)
 		S.box(wheel,pos_k+Vector3.BACK*0.014,Vector3(0.007,0.0013,0.0012),finish,Vector3(0,0,-a+0.24))
-	S.box(wheel,Vector3(0,radius,0),Vector3(0.011,0.038,0.04),accent)
+	C.line(wheel,Vector3(-.005,radius,0),Vector3(.005,radius,0),.0186,accent,24)
 	for i in [-1,1]:
 		S.box(wheel,Vector3(i*0.102,-0.004,0),Vector3(0.12,0.041,0.021),alloy,Vector3(0,0,0.12*i))
 		S.box(wheel,Vector3(i*0.103,0,0.008),Vector3(0.098,0.03,0.019),obsidian)
-		for j in 3: S.box(wheel,Vector3(i*(0.084+j*0.018),0,0.019),Vector3(0.007,0.002,0.003),glow)
+		for j in 3:
+			var button=Vector3(i*(.084+j*.018),0,.019)
+			S.box(wheel,button,Vector3(.016,.023,.005),S.paint("#242830",.43))
+			S.box(wheel,button+Vector3.BACK*.003,Vector3(.006,.0013,.001),glow)
+			if j==1: S.box(wheel,button+Vector3.BACK*.003,Vector3(.0013,.006,.001),glow)
 	S.box(wheel,Vector3(0,-0.102,0),Vector3(0.046,0.11,0.025),alloy)
-	S.oval(wheel,Vector3.ZERO,Vector3(0.087,0.068,0.037),leather)
-	C.ring(wheel,Vector3(0,0,0.036),0.024,0.027,alloy,Vector3(PI/2,0,0))
+	C.loft(wheel,[[-.068,.041,-.028,.019,.019],[-.055,.062,-.033,.033,.027],
+		[.018,.087,-.029,.037,.028],[.049,.073,-.022,.034,.025],
+		[.057,.056,-.018,.027,.019]],finish if open_cockpit else leather)
+	C.ring(wheel,Vector3(0,0,0.036),0.024,0.026,alloy,Vector3(PI/2,0,0))
 	S.decal(wheel,preload("car.gd").BRAND_LOGO,Vector3.BACK*0.039,0.039,Vector3.ZERO)
 	for side in [-1,1]:
 		var stem=wheel.position+Vector3(0.178*side,-0.038,-0.128)
@@ -219,27 +270,34 @@ func build_grip(side,radius):
 	wheel.add_child(hand)
 	hand.position=Vector3(side*.953,.303,0)*radius
 	hand.rotation.z=-side*.31
-	var textile=S.paint("#202631",.72,0,.16)
-	var pad=S.paint("#383f4e",.58,0,.15)
+	var textile=leather.duplicate()
+	textile.albedo_color=Color("#161b23")
+	textile.uv1_scale=Vector3.ONE*10.
+	var pad=S.paint("#313743",.65,0,.045)
 	var ivory=S.paint("#e8e9de",.46,.04,.32)
-	var red=S.paint("#de351c",.42,.06,.29)
+	var red=S.paint("#b33118",.55,.06,.05)
 	S.oval(hand,Vector3(.013*side,-.006,.011),Vector3(.036,.052,.031),textile)
 	for i in 4:
 		var y=.031-i*.019
-		var finger=Vector3(side*.008,y,.012)
-		S.oval(hand,finger,Vector3(.033,.011,.021),pad)
-		S.oval(hand,finger-Vector3(side*.022,0,.015),Vector3(.012,.01,.024),textile)
-		C.line(hand,finger+Vector3(side*.021,0,.013),finger+Vector3(side*.005,0,.02),.0016,ivory)
-	var thumb=S.oval(hand,Vector3(-side*.018,.003,.029),Vector3(.016,.032,.015),textile)
-	thumb.rotation.z=-side*.54
-	S.oval(hand,Vector3(.022*side,-.018,.035),Vector3(.026,.035,.012),red)
-	for i in 2:
-		C.line(hand,Vector3(side*.002,-.011-i*.009,.047),Vector3(side*.031,-.002-i*.009,.046),.0023,ivory)
+		var tip=Vector3(side*(.004+i*.003),y,.012)
+		var knuckle=tip+Vector3(side*.023,-.002,.011)
+		var joint=tip+Vector3(-side*(.017-.002*i),.002,.006)
+		C.line(hand,knuckle,joint,.0105,textile,12)
+		C.line(hand,joint,joint+Vector3(-side*.004,0,-.025),.009,textile,12)
+		S.oval(hand,knuckle,Vector3(.013,.011,.014),pad)
+		S.oval(hand,joint,Vector3(.01,.01,.011),textile)
+		C.line(hand,knuckle+Vector3.BACK*.012,tip+Vector3.BACK*.019,.0009,ivory)
+	var thumb=S.oval(hand,Vector3(-side*.017,.001,.028),Vector3(.014,.031,.015),textile)
+	thumb.rotation.z=-side*.56
+	S.oval(hand,Vector3(-side*.028,.021,.028),Vector3(.012,.015,.012),pad)
+	S.oval(hand,Vector3(.021*side,-.016,.034),Vector3(.026,.038,.012),textile)
+	for i in 3:
+		C.line(hand,Vector3(side*.004,-.012-i*.006,.046),Vector3(side*.032,-.002-i*.006,.046),.0014,red if i==2 else ivory)
 	S.batch(hand)
 	var sleeve=Node3D.new()
 	add_child(sleeve)
 	S.cyl(sleeve,Vector3(0,.5,0),.036,1,textile,.067,20)
-	for r in [[.065,.10,red],[.128,.029,ivory],[.163,.03,pad],[.197,.018,ivory]]:
+	for r in [[.056,.098,pad],[.105,.012,red],[.13,.026,textile],[.15,.005,ivory]]:
 		S.cyl(sleeve,Vector3(0,r[0],0),.043,r[1],r[2],.044,20)
 	S.batch(sleeve)
 	grips.append([hand,sleeve,side])
@@ -260,7 +318,7 @@ static func isolate(node):
 
 func drive(r,dt):
 	for i in charge.size(): charge[i].visible=r.fuel>i*600
-	mirror_mount.visible=r.opts.mirror
+	mirror_mount.visible=r.opts.mirror and not open_cockpit
 	var lock_angle=-r.steer*.75
 	wheel.rotation.z=lerpf(wheel.rotation.z,lock_angle,1.-exp(-dt*26.)) if dt>0 and not r.opts.reduced else lock_angle
 	for j in shift_lamps.size(): shift_lamps[j].visible=r.rpm>2200+j*580
@@ -292,6 +350,8 @@ static func bonnet(parent,car):
 	var shell=car.shell.duplicate()
 	hood.add_child(shell)
 	shell.material_override=car.lacquer.duplicate()
+	shell.material_override.next_pass=null
+	shell.material_override.set_shader_parameter("glazed",false)
 	shell.material_override.set_shader_parameter("artwork",car.lacquer.get_shader_parameter("artwork"))
 	shell.material_override.set_shader_parameter("bonnet_view",true)
 	var height=[0.328,0.382,0.48,0.321,0.339,.29,.26,.31,.34][car.model]

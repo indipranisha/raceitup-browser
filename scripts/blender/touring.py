@@ -33,7 +33,7 @@ def build(m, style, spec, palette):
     belt = 1.045 if suv else .936
     roof = height-(.054 if suv else 0)
     corner = .38
-    n = 40
+    n = 56
 
     def grid(rows, material, closed=False):
         cols = len(rows[0])
@@ -73,7 +73,8 @@ def build(m, style, spec, palette):
     def flank(z, f):
         muscle = exp(-((z-front)/.45)**2)+exp(-((z-rear)/.48)**2)
         return (1-.025*(1-f)**2+(.015 if suv else .012)*muscle-.022*exp(-((f-.28)/.17)**2)
-                +.009*exp(-((f-.81)/.052)**2)-.016*ease(.81, 1., f))
+                +.013*exp(-((f-.814)/.047)**2)-.016*ease(.81, 1., f)
+                -.012*exp(-((f-.703)/.121)**2)+.008*exp(-((f-.207)/.056)**2))
 
     # Painted envelope. Each ring carries a true shoulder and rolled lower return.
     rim = []
@@ -85,7 +86,7 @@ def build(m, style, spec, palette):
             rim.append((-sign*w, sign*(half-corner)*(1-2*i/n)))
     body = []
     profiles = [(0., .88), (.024, .956), (.079, .992), (.135, 1), (.22, 1),
-                (.35, 1), (.54, 1), (.72, 1), (.79, 1), (.82, 1), (.865, 1),
+                (.28, 1), (.35, 1), (.51, 1), (.65, 1), (.724, 1), (.78, 1), (.812, 1), (.838, 1), (.865, 1),
                 (.902, 1), (.939, .993), (.967, .979), (.984, .951),
                 (.994, .916), (.999, .876), (1., .83)]
     for f, shrink in profiles:
@@ -204,6 +205,21 @@ def build(m, style, spec, palette):
         for dy, x, width, col in [(.053,.966,.053,black if suv else paint),(.073,.996,.008,chrome)]:
             if suv or col==paint:
                 pipe(curve([(sign*w*x,floor+dy,z) for z in (-.99,-.81,0,.82,1.)]),width,col)
+        # Hollowed door pulls with an alloy cap, keyless button and mounting feet.
+        for center in (.095*half-.14,(.444 if suv else .432)*half-.15):
+            y = height*(.641 if suv else .62)-.099+.015*center/half
+            x = w*flank(center,(y-floor)/(deck(center)-floor))
+            for dz in (-.064,.064):
+                m.bar((sign*(x-.014),y,center+dz),(sign*(x+.025),y,center+dz),.014,black,12)
+            grip = curve([(sign*(x+off),y+dy,center+dz) for dz,off,dy in
+                          [(-.072,.009,0),(-.058,.029,.002),(.035,.036,.005),(.065,.024,0),(.076,.012,0)]])
+            pipe(grip,.013,paint if suv else chrome,12)
+            pipe([(a+sign*.009,b+.007,c) for a,b,c in grip],.003,chrome)
+            m.bar((sign*(x+.043),y+.004,center+.025),(sign*(x+.05),y+.004,center+.025),.005,black,10)
+        # A tapered blade follows the lower rocker between the arches.
+        pipe(curve([(sign*(w+dx),floor+dy,z) for dx,dy,z in
+                    [(-.028,.131,-.89),(-.004,.119,-.69),(.003,.122,.34),(.008,.146,.73),(-.01,.169,.868)]]),
+             .009 if suv else .006,chrome)
         # Wing mirror shell, black gasket, turn repeater and reflective face.
         pipe([(sign*w*.936,belt+.037,-.716),(sign*w*1.084,belt+.102,-.747)],.026,black)
         mirror=[]

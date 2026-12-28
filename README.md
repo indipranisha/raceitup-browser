@@ -4,6 +4,8 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+**0.9.5** adds smoother bodywork, new wheels and brake hardware, a seated driver, revised cockpit trim and a version label on the loading logo. The browser build shares the desktop vehicle assets. Low uses simplified window shading while driving.
+
 In **0.9.4**, you can retry a failed save or continue with changes held for the session. A later successful save includes those changes. Keep this tab open until the save succeeds. Traffic allows more room at speed, rechecks lane changes and handles simultaneous contacts in World Tour.
 
 Version **0.9.3** shares the [desktop release](https://github.com/indipranisha/RaceItUp/releases/tag/v0.9.3) gameplay updates. Hold Shift with W or Up for Nitrox. Traffic assistance pauses boost when needed and resumes it once the road clears.

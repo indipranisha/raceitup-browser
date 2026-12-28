@@ -40,7 +40,9 @@ func exercise():
 			var car=copy.data.cars[body]
 			check(car.tyre==tyre and car.model==body and car.parts==profile.data.cars[body].parts,"saved parts")
 			check(car.logo=="initials" and car.name=="ROAD" and car.tint==3,"saved customization")
-			var r=Run.new(Profile.DEFAULTS,4,Run.COURSES[body%Run.COURSES.size()],true,26400,123,body)
+			var opts=Profile.DEFAULTS.duplicate()
+			opts.graphics=tyre+1
+			var r=Run.new(opts,4,Run.COURSES[body%Run.COURSES.size()],true,26400,123,body)
 			r.start=0
 			r.distance=64
 			r.prev_distance=64
@@ -57,6 +59,24 @@ func exercise():
 			mirror.size=Vector2i(360,96)
 			root.add_child(mirror)
 			world.driving(car,r,mirror)
+			var pilot=world.car.get_node_or_null("Pilot")
+			var detailed=tyre>0 and body!=6
+			check(is_instance_valid(pilot)==(detailed or body==6),"driver detail by preset")
+			check((world.car.lacquer.next_pass!=null)==detailed,"one glass pass on detailed closed cars")
+			if detailed:
+				var glass=world.car.lacquer.next_pass
+				check(glass.get_shader_parameter("artwork")==world.car.lacquer.get_shader_parameter("artwork"),"live identity texture")
+				world.car.set_cabin_detail(false)
+				check(not world.car.lacquer.next_pass and not pilot.get_child(0).visible,"automatic detail reduction")
+				world.car.set_cabin_detail(true)
+				check(world.car.lacquer.next_pass==glass and pilot.get_child(0).visible,"restore glazing")
+			if body!=4:
+				check(not world.hood.get_child(0).material_override.next_pass,"no glass in bonnet view")
+			for spin in world.car.wheels:
+				var pieces=spin[1].find_children("*","MeshInstance3D",true,false)
+				check(pieces.size()==1 and pieces[0].mesh.get_surface_count()==1,"one surface per forged wheel")
+			for other in world.others:
+				check(not other.lacquer.next_pass and not other.has_node("Pilot"),"traffic budget")
 			for side in [-1,1]:
 				var doors=Car.DOORS[body]
 				for half in 2:
@@ -77,6 +97,7 @@ func exercise():
 				count+=1
 				check(world.cam.current and world.cam.global_transform.is_finite(),"camera pose")
 				check(world.cockpit.visible==(view==1) and world.hood.visible==(view==2),"camera layers")
+				if pilot: check(pilot.visible==(view in [0,4]),"driver visibility by camera")
 				check(world.car.shell.visible==(view in [0,4]) and world.car.wheels.size()==4,"shell and wheels")
 				check(world.car.lacquer.get_shader_parameter("brake") and world.car.beams[0].visible,"lights")
 				for plume in world.car.exhaust:
