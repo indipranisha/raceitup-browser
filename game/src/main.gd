@@ -588,7 +588,7 @@ func _physics_process(_dt):
 			if field: profile.begin_competition(run)
 			speak("Go")
 		if event=="pass" and not field: hint_time = -80
-		sound.fx(event,run.gear)
+		sound.fx(event,run.gear,run)
 	run.events.clear()
 	if hint_time: hint_time += -1 if hint_time>0 else 1
 	if run.finished: results()

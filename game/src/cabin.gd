@@ -22,6 +22,15 @@ var active=false
 var charge=[]
 var shift_lamps=[]
 
+# A turned-over rim with a shallow bevel around the face of the display.
+# Build in the crash pad's local coordinates so static pieces batch together.
+func fascia(p,w,h,depth,radius,material):
+	var shell=C.loft(self,[[-depth,w-.004,-h+.004,h-.004,radius],
+		[-depth*.65,w,-h,h,radius],[-.003,w,-h,h,radius],
+		[0,w-.003,-h+.003,h-.003,radius-.002]],material,7)
+	shell.rotation.x=PI*.5
+	shell.position=p
+
 func build(d):
 	var model=[0,1,2,3,4,3,0,3,1][int(d.model)]
 	leather.albedo_texture=load("res://assets/nature/leather_white.jpg")
@@ -160,19 +169,31 @@ func build(d):
 			S.cyl(self,vent,0.056,0.074,obsidian,-1,28,Vector3(PI/2,0,0))
 			C.ring(self,vent+Vector3.BACK*0.04,0.048,0.056,alloy,Vector3(PI/2,0,0))
 		else:
-			S.box(self,vent,Vector3(.51/vents,.099,.069),alloy)
-			S.box(self,vent,Vector3(.51/vents-.008,.09,.074),obsidian)
+			fascia(vent+Vector3.BACK*.035,.249/vents,.05,.067,.017,alloy)
+			fascia(vent+Vector3.BACK*.036,.249/vents-.004,.046,.012,.014,obsidian)
+			for k in [-2,-1,0,1,2]:
+				S.box(self,vent+Vector3(.077*k/vents,0,.038),Vector3(.002,.079,.004),leather)
 		S.box(self,vent+Vector3.BACK*.05,Vector3(.032,.012,.011),alloy)
 		for j in 5:
-			var width=(.091-.009*abs(j-2)) if model in [0,3] else .51/vents-.016
-			S.box(self,vent+Vector3(0,0.015*(j-2),0.041),Vector3(width,0.003,0.012),S.paint("#4e5661",.26,.65))
+			var width=(.091-.009*abs(j-2)) if model in [0,3] else .498/vents-.027-.004*abs(j-2)
+			S.box(self,vent+Vector3(0,0.015*(j-2),0.041),Vector3(width,.002,.011),S.paint("#30353d",.39,.47),Vector3(.32,0,0))
 	# Cluster and console positions follow each vehicle's cowl and ride height.
 	var p=Vector3(.096,-.277,-.84)
 	C.loft(self,[[-.324,.176,-.197,.064,.053],[-.167,.16,-.192,.016,.034],
 		[-.092,.152,-.19,.009,.024],[.06,.144,-.185,.007,.019],
 		[.081,.14,-.163,.006,.017],[.089,.123,-.141,-.012,.026]],leather).position=p
-	S.box(self,p,Vector3(0.266,0.161,0.04),alloy)
-	S.box(self,p+Vector3.BACK*0.007,Vector3(0.254,0.151,0.041),obsidian)
+	fascia(p+Vector3.BACK*.021,.14,.086,.044,.019,obsidian)
+	fascia(p+Vector3.BACK*.024,.136,.082,.008,.016,alloy)
+	fascia(p+Vector3.BACK*.025,.133,.079,.007,.014,S.paint("#050a11",.145,.22))
+	# Perforated demister grilles and recessed ventilation slots.
+	if not open_cockpit:
+		for side in [-1,1]:
+			for j in 4:
+				var slot=Vector3(.863*side,pos+.018-j*.001,-1.204+j*.019)
+				C.line(self,slot-Vector3.RIGHT*.128,slot+Vector3.RIGHT*.128,.0045,obsidian)
+			for j in range(24):
+				var point=Vector3(side*(.785+j*.009),pos-.036,-.902)
+				C.line(self,point,point+Vector3(.002,-.018,.002),.0016,obsidian)
 	display=S.label3(self,"0",p+Vector3(-0.04,0.025,0.036),0.060,Vector3.ZERO)
 	gear=S.label3(self,"D",p+Vector3(0.079,0.025,0.036),0.053,Vector3.ZERO,"#74f6ca")
 	S.box(self,p+Vector3(.04,.021,.029),Vector3(.002,.054,.001),alloy)
@@ -291,12 +312,23 @@ func build_grip(side,radius):
 	thumb.rotation.z=-side*.56
 	S.oval(hand,Vector3(-side*.028,.021,.028),Vector3(.012,.015,.012),pad)
 	S.oval(hand,Vector3(.021*side,-.016,.034),Vector3(.026,.038,.012),textile)
+	# Raised metacarpal guards, piped cuff and finger joint seams.
+	for j in 4:
+		var joint=Vector3(side*(.034-.001*j),.026-.014*j,.039)
+		var guard=S.oval(hand,joint,Vector3(.013,.006,.006),pad)
+		guard.rotation.z=-side*.28
+		C.line(hand,joint+Vector3(-side*.009,0,.005),joint+Vector3(side*.009,-.005,.004),.0008,ivory)
 	for i in 3:
 		C.line(hand,Vector3(side*.004,-.012-i*.006,.046),Vector3(side*.032,-.002-i*.006,.046),.0014,red if i==2 else ivory)
 	S.batch(hand)
 	var sleeve=Node3D.new()
 	add_child(sleeve)
 	S.cyl(sleeve,Vector3(0,.5,0),.036,1,textile,.067,20)
+	for j in 5:
+		var crease=C.ring(sleeve,Vector3(0,.198+j*.052,0),.033+j*.0018,.045+j*.0018,textile)
+		crease.rotation.z=side*(.14 if j%2 else -.09)
+	for edge in [-1,1]:
+		C.line(sleeve,Vector3(edge*.005,.164,.041),Vector3(edge*.005,.86,.065),.0014,ivory)
 	for r in [[.056,.098,pad],[.105,.012,red],[.13,.026,textile],[.15,.005,ivory]]:
 		S.cyl(sleeve,Vector3(0,r[0],0),.043,r[1],r[2],.044,20)
 	S.batch(sleeve)

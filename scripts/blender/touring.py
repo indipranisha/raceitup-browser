@@ -33,7 +33,7 @@ def build(m, style, spec, palette):
     belt = 1.045 if suv else .936
     roof = height-(.054 if suv else 0)
     corner = .38
-    n = 56
+    n = 72
 
     def grid(rows, material, closed=False):
         cols = len(rows[0])
@@ -72,9 +72,9 @@ def build(m, style, spec, palette):
 
     def flank(z, f):
         muscle = exp(-((z-front)/.45)**2)+exp(-((z-rear)/.48)**2)
-        return (1-.025*(1-f)**2+(.015 if suv else .012)*muscle-.022*exp(-((f-.28)/.17)**2)
-                +.013*exp(-((f-.814)/.047)**2)-.016*ease(.81, 1., f)
-                -.012*exp(-((f-.703)/.121)**2)+.008*exp(-((f-.207)/.056)**2))
+        return (1-.025*(1-f)**2+(.015 if suv else .012)*muscle-.032*exp(-((f-.32)/.19)**2)
+                +.016*exp(-((f-.814)/.058)**2)-.016*ease(.81, 1., f)
+                -.019*exp(-((f-.684)/.136)**2)+.008*exp(-((f-.207)/.056)**2))
 
     # Painted envelope. Each ring carries a true shoulder and rolled lower return.
     rim = []
@@ -107,6 +107,18 @@ def build(m, style, spec, palette):
             crown = .021*(1-t*t)+.014*exp(-((u-.64)/.084)**2)*ease(-.75, -1.33, z)
             row.append((x*t, deck(z)+crown, z))
         body.append(row)
+    # Project the panel gaps onto the tessellated outer skin. Follow actual
+    # ring spacing even around the shoulder where the surface folds inwards.
+    def skin(sign,z,f,offset=.001):
+        j=next(i for i in range(len(profiles)-1) if profiles[i+1][0]>=f)
+        u=(z/(half-corner)+1)*n*.5
+        k=int(u)
+        def station(row):
+            a,b=map(Vector,body[row][n+k:n+k+2])
+            return a.lerp(b,u-k)
+        v=station(j).lerp(station(j+1),(f-profiles[j][0])/(profiles[j+1][0]-profiles[j][0]))
+        return (sign*(v.x+offset),v.y,v.z)
+
     if suv:
         # Sweep the black lower cladding up at both ends and roll in the
         # hatch beneath the tail lamps. Retain the sill at the wheel wells.
@@ -205,6 +217,17 @@ def build(m, style, spec, palette):
         for dy, x, width, col in [(.053,.966,.053,black if suv else paint),(.073,.996,.008,chrome)]:
             if suv or col==paint:
                 pipe(curve([(sign*w*x,floor+dy,z) for z in (-.99,-.81,0,.82,1.)]),width,col)
+        # Stamped front and rear door returns terminate above the wheel arch.
+        seam=.095*half if suv else .096*half
+        end=(.444 if suv else .432)*half
+        outline=[(-.815,.959),(-.84,.74),(-.837,.36),(-.792,.19),(-.713,.151),
+                 (.04,.151),(.693,.154),(.784,.198),(.844,.414),
+                 (end,.654),(end+.023,.826),(end+.043,.96)]
+        for path in [outline,[(seam,.957),(seam,.72),(seam-.018,.33),(seam-.054,.15)]]:
+            pipe([skin(sign,z,f) for z,f in curve(path,6)],.0031,black,6)
+        if sign==-1:
+            pipe([skin(sign,1.337+.087*cos(a*tau/40),.742+.088*sin(a*tau/40))
+                  for a in range(41)],.0027,black,6)
         # Hollowed door pulls with an alloy cap, keyless button and mounting feet.
         for center in (.095*half-.14,(.444 if suv else .432)*half-.15):
             y = height*(.641 if suv else .62)-.099+.015*center/half
@@ -226,6 +249,13 @@ def build(m, style, spec, palette):
         for z, size in [(-.83,.15),(-.813,.61),(-.779,.92),(-.736,1.),(-.681,.97),(-.67,.9),(-.675,.80),(-.681,.03)]:
             mirror.append([(sign*(w*1.09+.119*size*cos(u*tau/24)),belt+.118+.063*size*sin(u*tau/24),z) for u in range(24)])
         grid(mirror,lambda j,i: glass if j==6 else (black if j>3 or i>=12 else (led if j==2 and i==0 else paint)),True)
+    # Pivot arms, blade rubbers and windscreen cowl seal.
+    for centre in (-.44,.42):
+        def screen(u,station):
+            return Vector(rail(roofline[station],u))+Vector((0,.007,-.007))
+        pipe([screen(centre+t*.033,5) for t in range(-9,10)],.0065,black)
+        pipe([screen(centre-.204,3),screen(centre-.09,4),screen(centre,5)],.009,black)
+    pipe([screen(t*.04,3) for t in range(-22,23)],.009,black)
     if suv:
         # Closed, cambered roof extension, dark undercut and wrapped tips.
         sections=curve([(1.407,-.048),(1.48,-.018),(1.712,-.023),(1.905,-.039),
@@ -350,8 +380,12 @@ def build(m, style, spec, palette):
             trim(mirror_pts(case+[case[0]]),-1,.006,black,.024)
             for x,y in [(.578,.669),(.696,.66),(.591,.562)]:
                 bezel(x,y,.056,.047,.025)
+                # Faceted aperture and a recessed iris inside each projector.
+                for r,mat,lift in [(.026,chrome,.037),(.022,black,.039),(.014,lens,.041)]:
+                    panel(mirror_pts([(x+r*cos(a*tau/18),y+r*sin(a*tau/18))
+                                      for a in range(18)]),-1,mat,lift,.12,1)
                 # Curved projector highlights inside the machined seats.
-                trim(mirror_pts([(x-.027,y+.014),(x,y+.023),(x+.023,y+.016)]),-1,.004,led,.039)
+                trim(mirror_pts([(x-.027,y+.014),(x,y+.023),(x+.023,y+.016)]),-1,.004,led,.046)
             panel(mirror_pts([(.647,.596),(.712,.6),(.724,.575),(.697,.544),(.644,.546)]),-1,chrome,.025)
             for i in range(4):
                 trim(mirror_pts([(.648,.55+.012*i),(.695+.005*i,.552+.012*i)]),-1,.003,black,.031)

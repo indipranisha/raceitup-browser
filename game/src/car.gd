@@ -18,6 +18,9 @@ var wheels = []
 var shell
 var glazing: ShaderMaterial
 var seat: Node3D
+var helmet: Node3D
+var distant_tyres: Node3D
+var rival_revision=-1
 var lacquer
 var model
 var rest_height=0.0
@@ -118,6 +121,15 @@ func build(d,cheap=false,detailed=true):
 			wheel(side,a*length_z,cheap)
 	if cheap:
 		mount_traffic_plates()
+		# Blender shells have no baked tyres. Keep four silhouettes in
+		# one low-poly surface when spinning assemblies drop out of range.
+		if model>=5:
+			distant_tyres=Node3D.new()
+			add_child(distant_tyres)
+			for w in wheels:
+				S.cyl(distant_tyres,w[0].position,radius,.255,BLACK,-1,12,Vector3(0,0,PI/2))
+			S.batch(distant_tyres)
+			distant_tyres.visible=false
 	else:
 		mount_plate()
 		if model<5: undercarriage(axle)
@@ -149,6 +161,7 @@ func mount_pilot(params):
 	var open=model==6
 	var pilot=(preload("res://assets/coachwork/single_seater.glb") if open else preload("res://assets/coachwork/pilot.glb")).instantiate()
 	pilot.name="Pilot"
+	helmet=pilot.get_node("Helmet")
 	add_child(pilot)
 	if open:
 		pilot.position=Vector3(0,.734+rest_height,.158)
@@ -347,6 +360,11 @@ func stamp(tile,mark,limit=230):
 	tile.add_child(n)
 
 func suspension(physics,motion):
+	# Look through the bend and absorb body pitch independently of the belts.
+	if helmet:
+		helmet.rotation=Vector3(-clampf(physics.pitch,-.09,.09),
+			-clampf(physics.steer_angle*.61+physics.yaw_rate*.075,-.28,.28),
+			-clampf(physics.roll*.65,-.078,.078)) if motion>=1. else Vector3.ZERO
 	# Cancel body tilt at each hub so a compressed outside tyre stays grounded.
 	for i in wheels.size():
 		var w=physics.wheels[i]
@@ -373,12 +391,26 @@ func lights(on,brake,indicator=0,reversing=false):
 # At distance the original textured tyres take over, removing four spinning
 # assemblies per traffic vehicle from both the camera and the mirror.
 var detailed=true
+func rival_pose(t,reduced):
+	# Called after look_at resets the local axes each frame.
+	if not reduced:
+		rotate_object_local(Vector3.BACK,t.roll)
+		rotate_object_local(Vector3.RIGHT,t.pitch)
+	if detailed:
+		for w in wheels:
+			if w[2]: w[0].rotation.y=-t.steer
+	if rival_revision!=t.revision:
+		rival_revision=t.revision
+		lacquer.set_shader_parameter("damaged",t.damaged)
+		lacquer.set_shader_parameter("dents",t.dents)
+
 func near_wheels(distance,tier):
 	var close=distance<([0,29,46,62][tier]+(4 if detailed else 0))
 	if detailed!=close:
 		detailed=close
 		lacquer.set_shader_parameter("separate_wheels",close)
 		for w in wheels: w[0].visible=close
+		if distant_tyres: distant_tyres.visible=not close
 	return close
 
 func roll(dz,turn):

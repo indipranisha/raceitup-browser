@@ -33,6 +33,19 @@ def helmet(m):
         m.bar((side*.156,0,0),(side*.16,0,0),.016,chrome,12)
         for i in range(3):
             pad(m,(side*(.013+i*.016),-.095,-.2+i*.003),.005,.011,.003,leather)
+    # Raised scalp vent channels, central chin grille and visor ratchets.
+    for s in (-1,1):
+        for x,paint,r in [(.062,copper,.007),(.074,cloth,.004)]:
+            path=[(s*x,y,z) for y,z in [(.082,-.118),(.114,-.08),(.14,-.012),
+                                        (.137,.054),(.106,.118),(.067,.15)]]
+            for a,b in zip(path,path[1:]): m.bar(a,b,r,paint,10)
+        m.bar((s*.16,0,0),(s*.163,0,0),.009,leather,6)
+        for j in range(3):
+            m.bar((s*.078,-.101+j*.01,-.164),(s*.109,-.094+j*.01,-.135),.003,leather)
+    for j in range(2):
+        m.bar((-.037,-.109+j*.01,-.202),(.037,-.109+j*.01,-.202),.003,cloth)
+
+def shoulders(m):
     pad(m,(0,-.205,.038),.241,.09,.135,cloth)
     pad(m,(0,-.158,.025),.151,.041,.14,leather)
 
@@ -50,7 +63,19 @@ def cabin(m):
     pad(m,(.39,-.306,-.645),.737,.101,.195,leather)
     pad(m,(0,-.407,.016),.21,.262,.135,cloth)
     for s in (-1,1):
-        m.bar((s*.144,-.191,.067),(s*.105,-.423,-.138),.025,copper,10)
+        # Flat woven straps with bound edges, brushed adjusters and buckle.
+        stations=[(-.147,.06,.126),(-.16,-.03,.131),(-.21,-.124,.134),
+                  (-.32,-.139,.108),(-.41,-.146,.075),(-.488,-.129,.034)]
+        for j,((y,z,x),(h,d,u)) in enumerate(zip(stations,stations[1:])):
+            m.add([(s*x+t*.027,y,z) for t in [-1,1]]+[(s*u+t*.027,h,d) for t in [-1,1]],
+                  [(0,1,3,2)],copper)
+            for t in [-1,1]:
+                m.bar((s*x+t*.026,y,z),(s*u+t*.026,h,d),.0025,leather)
+        m.box((s*.108,-.318,-.14),(.061,.043,.014),chrome)
+        m.box((s*.108,-.318,-.151),(.044,.024,.009),cloth)
+        m.bar((0,-.482,-.124),(0,-.482,-.148),.033,chrome,20)
+        for j in range(5):
+            pad(m,(s*.066+.78,-.24-j*.062,.146),.078,.028,.019,cloth)
         shoulder=(s*.199,-.224,.012)
         elbow=(s*.237,-.41,-.168)
         hand=(s*.168,-.255,-.421)
@@ -58,6 +83,8 @@ def cabin(m):
         m.bar(elbow,hand,.059,cloth,16,.041)
         pad(m,elbow,.06,.063,.061,cloth)
         pad(m,hand,.047,.064,.043,leather)
+        for j in range(4):
+            pad(m,(s*.145,-.225-.019*j,-.448),.016,.01,.022,leather)
         m.bar(hand,(s*.181,-.289,-.382),.046,copper,14)
     for i in range(24):
         def grip(a):
@@ -66,13 +93,17 @@ def cabin(m):
     m.bar((-.164,-.267,-.42),(.164,-.267,-.42),.028,cloth)
 
 if __name__=='__main__':
-    for i in range(5):
+    import sys
+    for i in range(0 if '--driver-only' in sys.argv else 5):
         reset()
         wheels(i)
     for name in ('pilot','single_seater'):
         reset()
         m=Model()
         helmet(m)
+        m.build('Helmet')
+        m=Model()
+        shoulders(m)
         if name=='pilot':
             cabin(m)
         m.build(name)

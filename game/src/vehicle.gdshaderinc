@@ -243,7 +243,7 @@ void fragment(){
 		float joint=min(front_gap,rear_gap-rise*rise*1.8);
 		float seam=min(abs(along),abs(joint));
 		if(joint>0.0) seam=min(seam,abs(span));
-		if(span>-.01 && tire>axle.z*1.05){
+		if(model<7 && span>-.01 && tire>axle.z*1.05){
 			float aa=clamp(fwidth(seam),.002,.015);
 			float gap=1.-smoothstep(0.,.006+aa*.38,seam);
 			base*=1.-.49*gap;
@@ -494,7 +494,15 @@ void fragment(){
 			float strip=.29*(1.-smoothstep(.013,.026+edge_width,panel))+.23*(1.-smoothstep(.005,.019+edge_width,rim));
 			float polish=window?.88:mix(.07*metallic,1.-finish,coat);
 			if(bespoke && surface==3) polish=.94;
+			// Door-length studio cards reflected across the curved coachwork.
 			float horizon=smoothstep(-.28,.1,reflection.y);
+			float band=reflection.y+.13*reflection.x-.04*reflection.z;
+			float wall=smoothstep(-.14,.025,band)*(1.-smoothstep(.04,.23,band));
+			float upright=abs(reflection.x+.47*reflection.z);
+			float column=1.-smoothstep(.027,.12,abs(upright-.65));
+			float fresnel=.16+.84*grazing;
+			emission+=polish*fresnel*(vec3(.19,.24,.32)*wall+vec3(.22,.23,.24)*column*horizon);
+			base*=1.-.23*coat*(1.-smoothstep(.0,.26,abs(band+.23)));
 			base*=mix(1.,.67+.33*horizon,coat);
 			emission+=vec3(.81,.91,1.)*(softbox+strip)*(.41+grazing)*polish;
 			emission+=vec3(.21,.235,.26)*polish*grazing*(.37+.63*horizon);
@@ -515,7 +523,14 @@ void fragment(){
 			float line=abs(reflection.y-.22+.07*reflection.x);
 			emission+=vec3(.099,.117,.14)*(.22+grazing)*(1.-smoothstep(.008,.081,line))*(1.-finish);
 			if(panel_damage>.001){
-				float cuts=smoothstep(.79,.99,sin(732.*y+8.*sin(5.*z)+1.7*sin(82.*z)));
+				// Fractured clearcoat and exposed primer, in panel space so
+				// the marks stay attached to the body as the wheels travel.
+				float along=side?z*metres.z:pos.x*metres.x;
+				float grain=y*metres.y*361.+3.*sin(6.*along)+sin(39.*along);
+				float aa=clamp(fwidth(grain)*.17,0.,.65);
+				float cuts=smoothstep(.7-aa,1.+aa,sin(grain)+.26*sin(88.*along));
+				base*=1.-.27*smoothstep(.001,.11,panel_damage);
+				metallic=mix(metallic,.68,cuts*smoothstep(.03,.2,panel_damage));
 				float nick=cuts*smoothstep(.01,.18,panel_damage);
 				base=mix(base,vec3(.34,.32,.3),nick*.82);
 				rough+=nick*.31;

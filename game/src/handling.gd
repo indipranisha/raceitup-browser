@@ -176,7 +176,10 @@ func drive(r,desired,safe,brake):
 	# Broad torque peak with a short torque dip while the next gear engages.
 	var torque=1.025-.115*((r.rpm-3750.)/3350.)**2
 	var ratio=GEARS[gear]*(.88 if r.shift_ticks>6 and gear>0 else 1.)
-	var thrust=FORCE[id]*(r.ACCEL_KMH_S[r.level]/32.)*ratio*torque
+	# Equal thrust per kg in computer races. Mass still governs impacts
+	# and load transfer. Solo cars retain their original engine tuning.
+	var force=mass*(32./3.6) if r.entrant>=0 else FORCE[id]
+	var thrust=force*(r.ACCEL_KMH_S[r.level]/32.)*ratio*torque
 	var demand=thrust/mass
 	var traction=G*grip*(1.03-.075*absf(slip))
 	var braking=brake or r.braking or (safe and desired<v) or v<0.

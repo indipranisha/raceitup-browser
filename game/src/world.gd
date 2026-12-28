@@ -412,7 +412,8 @@ func draw_race(r,view,dt):
 			n.look_at(n.position+Tour.point(point_now+Tour.facing(t.orbit)*(1. if r.entrant>=0 else signf(t.v)))-Tour.point(point_now))
 			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
 			if n.near_wheels(t.pos.distance_to(spot),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,0)
-			n.lights(r.lamps or r.world<2700 or r.world>=20700,t.get("brake",false))
+			if r.entrant>=0: n.rival_pose(t,r.opts.reduced)
+			n.lights(r.lamps or r.world<2700 or r.world>=20700,t.get("brake",false),r.indicator(t) if r.entrant>=0 else 0)
 	else:
 		scenery.road.set_shader_parameter("travel",fposmod(last,200.))
 		scenery.road.set_shader_parameter("phase",Vector2(fposmod(last/58.,TAU),fposmod(last/103.,TAU)))
@@ -451,6 +452,7 @@ func draw_race(r,view,dt):
 			if t.has("twist"): n.rotate_object_local(Vector3.UP,-t.twist)
 			n.rotate_object_local(Vector3.BACK,slope*signf(t.v))
 			if n.near_wheels(absf(offset),quality.tier) and not r.recovery and not r.start: n.roll(absf(t.get("velocity",t.v))*dt,clampf((t.x-t.get("old_x",t.x))*20,-1,1)*signf(t.v))
+			if r.entrant>=0: n.rival_pose(t,r.opts.reduced)
 			n.lights(r.lamps or r.world<2700 or r.world>=20700,t.get("brake",false) or absf(t.get("velocity",t.v))<absf(t.v)*0.8,r.indicator(t))
 	var ease=1.0-exp(-dt*14)
 	turn=lerpf(turn,r.direction,ease)

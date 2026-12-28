@@ -4,7 +4,13 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-## New in 0.9.6 · Race Against Computer
+## New in 0.9.7
+
+All five racers now start side by side. Starting fifth carries no extra distance. The four computer drivers signal before overtaking and choose a pace for the length of the race. [See the results of 60,000 simulated races](docs/Computer-Race-Calibration.md).
+
+Try the updated Creta II and Renault Scala in Cockpit view. Watch rivals lean into turns and listen for passing cars, scrapes and impacts. [Read the release notes](docs/Release-0.9.7.md).
+
+## Race Against Computer
 
 Choose **Drive → Race Against Computer** to race four CPU drivers on any map. Pick Low, Medium or High, choose your car and select **Start Race**. On World Tour, follow the outer ring through ten gates. The other seven courses offer 1, 2, 3 or 5 km.
 

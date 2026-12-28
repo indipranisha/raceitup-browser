@@ -33,12 +33,13 @@ func draw_contact(r,body,tier):
 	# Reduced motion keeps a fixed fan of glowing flecks at the contact.
 	# Keep the final burst visible briefly during repair, until it fades.
 	var steady=r.opts.reduced
+	var bumper=absf(r.scrape_point.z)>=r.Spec.LENGTH[r.model]-.001
 	if steady!=was_steady:
 		for b in bursts: b.tick=-100
 		cursor=0
 		last=-100
 		was_steady=steady
-	if last!=r.scrape_tick and (steady or r.scrape_tick-last>=7 or r.recovery or r.elapsed==r.rub_start):
+	if last!=r.scrape_tick and (steady or r.scrape_tick-last>=7 or bumper or r.recovery or r.elapsed==r.rub_start):
 		var burst=bursts[0 if steady else cursor]
 		if not steady: cursor=(cursor+1)%bursts.size()
 		last=r.scrape_tick
@@ -46,6 +47,8 @@ func draw_contact(r,body,tier):
 		var mat=burst.item.material_override
 		mat.set_shader_parameter("source",r.scrape_point)
 		mat.set_shader_parameter("slip",r.scrape_speed)
+		mat.set_shader_parameter("impact",bumper)
+		mat.set_shader_parameter("half_width",r.Spec.WIDTH[r.model])
 		mat.set_shader_parameter("seed",12. if steady else float(last%233))
 		mat.set_shader_parameter("rear",r.Spec.LENGTH[r.model])
 		mat.set_shader_parameter("steady",steady)

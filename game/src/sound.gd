@@ -66,6 +66,11 @@ var seed_audio = RandomNumberGenerator.new()
 const HORNS=["horn","pair","touring","creta","coach"]
 const BEDS=["surf","meadow","woods","town","snow","candy","park"]
 const DRIVING={
+	"hit":"res://assets/driving/impact.wav",
+	"bumper":"res://assets/driving/bumper.wav",
+	"flecks":"res://assets/driving/flecks.wav",
+	"grind":"res://assets/driving/grind.wav",
+	"wake":"res://assets/driving/wake.wav",
 	"candy":"res://assets/driving/candy.wav",
 	"park":"res://assets/driving/park.wav",
 	"pair":"res://assets/driving/pair.wav",
@@ -129,11 +134,10 @@ func sample(kind):
 				var edge=maxf(t-0.026,0.0)
 				var flick=sin(TAU*1250*t)*exp(-t*180)+sin(TAU*865*edge)*exp(-edge*160)
 				y=(noise-last)*0.55*sin(PI*i/frames)*exp(-t*15)+flick*0.43
-			"wind","hit","tap","skid":
+			"wind","tap","skid":
 				last = lerpf(last,seed_audio.randf_range(-1,1),0.22)
 				y = last
 				if kind=="skid": y += 0.26*sin(4*a+sin(0.05*a)*1.5)
-				if kind=="hit": y = (y+0.53*sin(a*0.42/(1+t*2)))*exp(-t*7)
 				if kind=="tap": y *= exp(-t*53)
 			"surf","meadow","woods","town","snow":
 				var idx=["surf","meadow","woods","town","snow"].find(kind)
@@ -310,7 +314,25 @@ func note(track_id,beat_id,gain):
 func horn(id):
 	play(HORNS[id],1.,-10)
 
-func fx(event,gear=0):
+# The solver supplies approach speed in m/s, before recoil and braking.
+# One event per damage pulse, even when the render loop draws several frames.
+func contact(event,r):
+	var speed=r.scrape_speed if r and r.scrape_tick==r.elapsed else 12.
+	var severity=clampf(r.damage_amount/80.,0.,1.) if r else .45
+	var strain=smoothstep(0.,32.,speed)
+	var pitch=lerpf(.88,1.1,SHIFT_SCALE[vehicle]-.62)*seed_audio.randf_range(.965,1.035)
+	match event:
+		"scrape":
+			play("grind",.92+.16*strain,-24.+9.*strain)
+			if speed>6.: play("scrape",pitch,-25.+7.*strain)
+		"bump":
+			play("bumper",pitch,-18.+7.*severity)
+			if severity>.35: play("flecks",pitch,-26.+5.*severity)
+		"hit":
+			play("hit",pitch,-11.+3.*strain)
+			play("flecks",pitch,-21.)
+
+func fx(event,gear=0,r=null):
 	match event:
 		"repair": play("2",2.25,-14)
 		"stop": play("stripe",.75,-17)
@@ -322,9 +344,7 @@ func fx(event,gear=0):
 		"shuffle": play("shuffle",seed_audio.randf_range(0.94,1.09),-12)
 		"stamp": play("1",2.75,-12)
 		"level": play("3",3.0,-11)
-		"scrape": play("scrape",seed_audio.randf_range(.92,1.08),-13)
-		"bump": play("hit",1.3,-15)
-		"hit": play("hit",0.95,-6)
+		"scrape","bump","hit": contact(event,r)
 		"go","finish": play("0",3.0,-8)
 		"tick": play("2",1.5,-10)
 		"pass","full": play("3",4.0,-14)
@@ -401,8 +421,14 @@ func mix_motor(r,db):
 	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-(0. if driving else 5.) if r.gear else -80.
 
 var rivals=[]
+var previous_gaps=[]
+var previous_field=0
 func mix_rivals(r,db):
 	var racing=r!=null and r.entrant>=0 and db> -70
+	# Track a crossing across rendered frames, including skipped physics ticks.
+	if not racing or previous_field!=r.get_instance_id():
+		previous_gaps.clear()
+		previous_field=r.get_instance_id() if racing else 0
 	if racing and rivals.is_empty():
 		for t in r.traffic: rivals.append(play("engine_"+MOTORS[t.model]+"_exhaust",1.,-80))
 	for i in rivals.size():
@@ -410,13 +436,22 @@ func mix_rivals(r,db):
 		voice.volume_db=-80
 		if not racing: continue
 		var t=r.traffic[i]
-		var distance=absf(t.d)
+		var lateral=absf(t.x-r.x)
+		var distance=Vector2(t.d,lateral).length()
+		var speed=r.speed/3.6-t.v
+		var old=previous_gaps[i] if i<previous_gaps.size() else t.d
+		if i>=previous_gaps.size(): previous_gaps.append(t.d)
+		previous_gaps[i]=t.d if not t.hidden else 0.
 		if t.hidden or distance>55.: continue
+		if old*t.d<0. and absf(old-t.d)<12. and lateral<6. and absf(speed)>5.:
+			play("wake",clampf(.87+absf(speed)*.009,.9,1.32),-17.-lateral)
 		var clip=sample("engine_"+MOTORS[t.model]+"_exhaust")
 		if voice.stream!=clip:
 			voice.stream=clip
 			voice.play()
-		voice.pitch_scale=clampf(t.rpm/2400.,.5,2.8)
+		# Project velocity onto the listener axis for a smooth Doppler shift.
+		var closing=clampf(speed*t.d/maxf(distance,1.),-46.,46.)
+		voice.pitch_scale=clampf(t.rpm/2400.*343./(343.-closing),.5,2.8)
 		voice.volume_db=db+TRIM_DB[t.model]-24.-distance*.65
 
 func drive(r):
@@ -424,7 +459,7 @@ func drive(r):
 	var db = -80.0 if prefs.mute or not prefs.sound or not r or r.recovery or r.start or paused else linear_to_db(maxf(0.001,prefs.sound/100.0))
 	mix_motor(r,db)
 	mix_rivals(r,db)
-	road_noise.volume_db = db-36
+	road_noise.volume_db = db-44.+14.*smoothstep(0.,180.,absf(r.speed)) if r and absf(r.speed)>1. else -80.
 	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
 	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
 	if not r:
@@ -460,6 +495,9 @@ func drive(r):
 	brake_noise.pitch_scale=.62+absf(r.speed)*.009
 	skid.volume_db=move_toward(skid.volume_db,-80.0,get_process_delta_time()*210) if db> -70 else -80
 	road_noise.pitch_scale = [0.43,0.55,0.62,0.72,0.85,0.59,0.77][region]+absf(r.speed)*0.005
-	if r.speed>0.6*r.CAPS[r.level] and (r.braking or abs(r.steer)>0.8):
-		skid.volume_db = db-(31 if r.braking else 24)
-		skid.pitch_scale = 0.86 if r.braking else 1.23
+	var stress=maxf(absf(r.chassis.slip),absf(r.steer)*.48)
+	if r.braking: stress=maxf(stress,.55)
+	var scrub=smoothstep(.26,.87,r.speed/r.CAPS[r.level])*smoothstep(.12,.76,stress)
+	if scrub>.002:
+		skid.volume_db=db-21.+linear_to_db(scrub)
+		skid.pitch_scale=(.79 if r.braking else 1.)+.23*scrub

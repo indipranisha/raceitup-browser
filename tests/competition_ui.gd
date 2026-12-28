@@ -33,11 +33,17 @@ func test():
 	game.profile.data.options.length_m=1000
 	game.profile.data.player="Race QA"
 	game.profile.data.unlocked=4
+	# Ignore activation clicks only during the first two menu frames.
+	# Restore viewport input for the simulated driving keys below.
+	root.gui_disable_input=true
 	root.add_child(game)
 	game.smoke=true
 	game.set_physics_process(false)
 	game.drive_menu()
+	check(game.page=="drive","drive chooser opened")
 	await snap("drive")
+	check(game.page=="drive","drive chooser stays open")
+	root.gui_disable_input=false
 	press("Race Against Computer")
 	press("Medium")
 	press("Candy Circuit")

@@ -7,11 +7,18 @@ const Profile=preload("res://src/profile.gd")
 func _initialize():
 	var args=OS.get_cmdline_user_args()
 	var n=int(args[2])
+	var cap=int(args[4]) if args.size()>4 else Field.Run.FULL_SPEED
+	var throttle_only=args.size()>5 and args[5]=="throttle"
+	if cap not in Field.Run.LIMITS or n<1 or int(args[1])<=0 or int(args[0])<0 or int(args[0])>=int(args[1]):
+		printerr("Invalid speed cap, trial count or shard")
+		quit(2)
+		return
 	for idx in range(int(args[0]),8*n,int(args[1])):
 		var map=idx%8
 		var trial=floori(idx/8.)
 		var seed_value=10000+idx+(int(args[3]) if args.size()>3 else 0)
 		var settings=Profile.DEFAULTS.duplicate()
+		settings.limit=cap
 		settings.length_m=Field.Run.LENGTHS[(trial+map)%4]
 		var tier=(floori(trial/5.)+map)%5
 		var model=(trial+map*2)%9
@@ -30,19 +37,20 @@ func _initialize():
 			var burst=rng.randi_range(190,300)
 			var goal=player.x
 			var cooldown=0
-			for tick in 27000:
-				if tick%12==0 and tick>=cooldown:
+			var limit=27000 if cap==Field.Run.FULL_SPEED else 48000
+			for tick in limit:
+				if not throttle_only and tick%12==0 and tick>=cooldown:
 					for q in field.cars:
 						var d=field.delta(player,q)
-						if q!=player and d>0 and d<36 and absf(q.x-player.x)<2.3 and q.speed<player.speed:
+						if q!=player and not q.finished and not q.recovery and d>0 and d<36 and absf(q.x-player.x)<2.3 and q.speed<player.speed:
 							var lane=clampi(roundi((player.x+5.25)/3.5),0,3)
 							var change=1 if lane==0 or (lane<3 and rng.randf()<.5) else -1
 							goal=Field.Run.LANES[lane+change]
 							cooldown=tick+120
 							break
 				var turn=signf(goal-player.x) if absf(goal-player.x)>.25 else 0.
-				field.step(tick>=180+delay,false,turn,false,tick>=180+boost_at and (tick-180-boost_at)%period<burst)
+				field.step(tick>=180+delay,false,turn,false,not throttle_only and tick>=180+boost_at and (tick-180-boost_at)%period<burst)
 				player.events.clear()
 				if field.closed: break
-			print("TRIAL,",map,",",skill,",",tier,",",model,",",slot,",",player.race_result.seed,",",field.rank if field.closed else 0,",",player.finish_us,",",player.race_result.get("tie",0),",",player.stats.hits)
+			print("TRIAL,",map,",",skill,",",tier,",",model,",",slot,",",player.race_result.seed,",",field.rank if field.closed else 0,",",player.finish_us,",",player.race_result.get("tie",0),",",player.stats.hits,",",roundi(player.finish_m),",",settings.limit,",",int(throttle_only),",",field.cars.slice(1).reduce(func(total,r):return total+r.stats.hits,0))
 	quit()

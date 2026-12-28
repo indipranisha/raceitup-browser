@@ -11,6 +11,7 @@ var model=0
 var random_drive=false
 # The field owns collision order, the shared clock and timing planes.
 var entrant=-1
+var forming=false
 var race_result={}
 var safe_cap=INF
 var gates=0
@@ -498,7 +499,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	if absf(x)<0.45: dx *= 0.65
 	x += dx
 	stripe(prev_x,x)
-	if not turn and absf(speed)>1 and opts.assist:
+	if not forming and not turn and absf(speed)>1 and opts.assist:
 		var nearest = LANES[clampi(floori((x+7)/3.5),0,3)]
 		x = move_toward(x,nearest,DT*1.3*tick_fraction)
 	if absf(x)>7.25:

@@ -82,7 +82,7 @@ func difficulty(i,g):
 
 func change_car(i,g):
 	slot=i
-	g.showroom_sound(i)
+	g.showroom_sound(int(g.data.cars[i].model))
 	setup(g)
 
 func setup(g):
@@ -105,7 +105,12 @@ func setup(g):
 		ui.button(Field.LEVELS[i],70+202*i,325,190,53,difficulty.bind(i,g),UI.GOLD if skill==i else UI.NAVY,"",22)
 	ui.text(["More room to pass","Close racing and quick passes","Fast reactions and timed Nitrox"][skill],70,385,598,34,17,SOFT,0)
 	var models=Car.TYPES.map(func(t): return t.replace("Sedan · ","").replace("SUV · ",""))
-	ui.select("Your car",models,slot,70,433,280,change_car.bind(g))
+	var garage=[]
+	for design in g.data.cars:
+		var label=models[int(design.model)]
+		if label in garage: label+=" · "+(design.name if design.name else design.body)
+		garage.append(label)
+	ui.select("Your car",garage,slot,70,433,280,change_car.bind(g))
 	var levels=[]
 	for i in range(g.profile.open_level()+1): levels.append("L%d    /    %d km/h"%[i+1,Run.CAPS[i]])
 	ui.select("Speed level",levels,g.tier,372,433,292,func(i): g.tier=i; setup(g))
@@ -119,7 +124,7 @@ func setup(g):
 	var preview=field(g)
 	ui.panel(714,266,521,291,INK,10)
 	ui.text("Starting grid",737,279,327,39,24,UI.WHITE,0)
-	ui.text("5 CARS",1086,280,122,37,17,SOFT,2)
+	ui.text("YOU   /   P%d"%preview.rank,1054,280,154,37,17,GOLD,2)
 	for n in 5:
 		var id=preview.grid[n]
 		var y=326+n*44
@@ -206,7 +211,11 @@ func history(g):
 		var x=121+i*170
 		ui.text(["Starts","Finishes","Wins","Shared first","Withdrawals","Podiums"][i],x,265,164,44,21,SOFT)
 		ui.text(str(int(book.get(["starts","finishes","wins","shared","withdrawals","podiums"][i],0))),x,307,164,64,39,GOLD)
-	var best=book.get("bests",{}).get(field(g).cars[0].race_result.key)
+	var key=field(g).cars[0].race_result.key
+	var best=book.get("bests",{}).get(key)
+	var previous=book.get("bests",{}).get(key.replace("v2/","v1/"))
 	ui.text(Run.MAPS[g.route]+"   /   "+Field.LEVELS[skill]+"   /   Level "+str(g.tier+1),150,413,980,47,22)
 	ui.text("Best   "+time_text(best.time)+"    /    Place   "+str(int(best.place)) if best else "Finish with these settings to set a personal best.",150,467,980,49,24,SOFT)
+	if previous:
+		ui.text("Previous grid    /    "+time_text(previous.time)+"    /    Place "+str(int(previous.place)),150,517,980,34,18,SOFT)
 	ui.focus_first=ui.button("Back to setup",426,590,428,77,setup.bind(g),UI.GREEN,"back",24)

@@ -80,7 +80,16 @@ func contact_test():
 	for i in range(2,5): f.cars[i].distance=600.*i
 	f.resolve()
 	check(a.health<100 and b.health<100,"swept seam contact damages both")
+	check(a.scrape_tick==a.elapsed and b.scrape_tick==b.elapsed,"bumper effects on both entrants")
+	check(a.scrape_point.z<0 and b.scrape_point.z>0,"contact stays on struck bumper")
 	check(a.speed<216. and b.speed>0.,"mass impulse")
+	f.snapshot()
+	var snapshot=a.traffic[0]
+	check(snapshot.damaged and snapshot.dents[3].w>0.,"rival rear panel damage")
+	b.chassis.repair()
+	b.health=100
+	f.snapshot()
+	check(not snapshot.damaged and snapshot.dents[3].w==0.,"rival repair clears panel")
 	a.crash()
 	var t=f.ticks
 	for tick in 240: f.step(true,false,0,false,false)
@@ -118,6 +127,12 @@ func full_drive(route):
 	check(r.pickups.count<=(26 if route==5 else 10),"one claim per slot")
 
 func _initialize():
+	fairness_test()
+	pack_contact_test()
+	pass_cue_test()
+	grid_test()
+	passing_test()
+	replay_test()
 	save_test(line_test(false))
 	line_test(true)
 	contact_test()
@@ -185,3 +200,233 @@ func safety_test():
 		blocked.step(true,false,0,false,false)
 		if blocked.closed: break
 	check(blocked.closed and blocked.rank==5,"player can finish last")
+
+func grid_test():
+	var seen={}
+	var paths=[{}, {}, {}, {}, {}]
+	for seed_id in 48:
+		var f=race(seed_id%8,5300+seed_id,seed_id%3,seed_id%5,seed_id%9)
+		seen[f.rank]=true
+		var clean=true
+		for i in 5:
+			var r=f.cars[f.grid[i]]
+			paths[i][r.x]=true
+			clean=clean and is_zero_approx(r.nose()) and not r.speed
+			clean=clean and absf(r.x)+Run.Spec.WIDTH[r.model]<7.
+			for j in i:
+				var other=f.cars[f.grid[j]]
+				clean=clean and absf(r.x-other.x)>Run.Spec.WIDTH[r.model]+Run.Spec.WIDTH[other.model]+.4
+		check(clean,"unobstructed start paths "+str(seed_id))
+		if seed_id<12:
+			f.cars[0].opts.assist=true
+			for tick in 480: f.step(true,false,0,false,tick>320)
+			check(f.cars.all(func(r):return r.stats.hits==0 and r.distance>0),"clean assisted launch "+str(seed_id))
+	check(seen.size()==5,"all five player positions reachable")
+	check(paths.all(func(p):return p.size()==5),"every slot can use all five launch paths")
+	# Put the same driver first and fifth on the timing list. With equal
+	# travel distance the label cannot affect control, contact or timing.
+	for route in 8:
+		for difficulty in 3:
+			compare_slots(route,difficulty)
+
+func compare_slots(route,difficulty):
+	var seed_value=15020+route+8*difficulty
+	var first=race(route,seed_value,difficulty,route%5,route)
+	var fifth=race(route,seed_value,difficulty,route%5,route)
+	for f in [first,fifth]:
+		f.grid.erase(0)
+		f.grid.insert(0 if f==first else 4,0)
+		f.order=f.grid.duplicate()
+		f.rank=f.place(0)
+		f.cars[0].race_result.slot=f.rank
+		f.confirmed_rank=f.rank
+		f.pending_rank=f.rank
+	var scenario=Run.MAPS[route]+" / "+Field.LEVELS[difficulty]
+	check(first.rank==1 and fifth.rank==5,"P1 and P5 start order on "+scenario)
+	for tick in 12000:
+		for f in [first,fifth]:
+			f.step(tick>215,false,0.,false,tick%1560>1300)
+		if first.closed or fifth.closed: break
+	check(first.closed and fifth.closed and first.rank==fifth.rank and
+		first.cars[0].finish_us==fifth.cars[0].finish_us,
+		"equal place and time under identical inputs from P1 and P5 on "+scenario)
+
+func pack():
+	var f=race(2,48,2)
+	launch(f)
+	for i in 5:
+		var r=f.cars[i]
+		r.forming=false
+		r.distance=100.+i*100.
+		r.elapsed=600
+		r.speed=120.
+		r.base=120.
+		r.x=Run.LANES[1]
+		if i: f.brains[i].reset_lane(1)
+	return f
+
+func passing_test():
+	var f=pack()
+	var a=f.cars[1]
+	var b=f.brains[1]
+	var human=f.cars[0]
+	human.distance=a.distance+25.
+	human.speed=78.
+	var rear=f.cars[2]
+	rear.x=Run.LANES[0]
+	f.brains[2].reset_lane(0)
+	rear.distance=a.distance-28.
+	rear.speed=240.
+	check(b.space(f,a,0,true)==-INF,"reject fast approaching rear car")
+	var right=f.cars[3]
+	right.x=Run.LANES[3]
+	right.distance=a.distance
+	f.brains[3].reset_lane(3)
+	f.brains[3].target=2
+	check(b.space(f,a,2,true)==-INF,"honour prior claim on middle lane")
+	b.decide(f,a)
+	check(b.brake and not b.nitro and b.target==1,"brake behind a slower car when boxed in")
+	right.distance+=280.
+	b.plan(f,a)
+	b.ignored=false
+	check(b.indicate()==2 and b.target==1,"signal before leaving lane")
+	a.elapsed+=b.reaction
+	b.plan(f,a)
+	check(b.target==2,"commit to open passing lane")
+	right.distance=a.distance-1.
+	right.x=Run.LANES[2]
+	f.brains[3].reset_lane(2)
+	human.distance+=200.
+	b.decide(f,a)
+	check(b.target==1 and b.wait>0,"abort when the passing lane closes")
+	human.x=Run.LANES[0]
+	human.chassis.lateral=6.
+	human.distance=a.distance+18.
+	b.decide(f,a)
+	check(b.brake and not b.gas,"anticipate cut-in before lanes overlap")
+	human.chassis.lateral=0.
+	b.decide(f,a)
+	check(not b.brake,"parallel car in another lane")
+	f=pack()
+	a=f.cars[1]
+	b=f.brains[1]
+	f.cars[0].distance=a.distance+45.
+	f.cars[0].speed=72.
+	f.cars[0].base=72.
+	for i in range(2,5): f.cars[i].finished=true
+	for tick in 360:
+		f.step(false,false,0,false,false)
+		if a.nose()>f.cars[0].nose()+6.: break
+	check(a.nose()>f.cars[0].nose()+6. and a.stats.hits==0 and f.cars[0].stats.hits==0,"complete a clean pass")
+	b.stalled=250
+	b.wait=55
+	b.nitro=true
+	f.rejoin(a)
+	check(not b.stalled and not b.wait and not b.nitro and b.lane==b.target,"fresh plan on rejoin")
+	check(absf(a.last_safe-f.cars[0].x)>2.5,"respawn away from occupied lane")
+
+func replay_test():
+	# Same input tape delivered in 2, 1 or alternating 0/1 fixed steps per render.
+	var tape=[]
+	for i in 4400:
+		tape.append([i>201,false,1. if i>=604 and i<636 else 0.,i>=900 and i<941,i>=960 and i<1260])
+	var reference=[]
+	for fps in [30,60,120]:
+		var f=race(4,19207,2,4,3)
+		var debt=0
+		var tick=0
+		while tick<tape.size() and not f.closed:
+			debt+=60
+			while debt>=fps and tick<tape.size() and not f.closed:
+				f.step.callv(tape[tick])
+				debt-=fps
+				tick+=1
+		var result=[f.order.duplicate(),tick]
+		for r in f.cars: result.append([r.distance,r.x,r.finish_us,r.health,r.fuel])
+		if not reference: reference=result
+		check(f.closed and result==reference,"same finish with "+str(fps)+" fps input batching")
+
+func fairness_test():
+	var restricted=pack()
+	var leader=restricted.cars[4]
+	leader.opts.limit=35
+	leader.base=35.
+	leader.speed=35.
+	var driver=restricted.brains[4]
+	driver.decide(restricted,leader)
+	check(driver.gas and not driver.nitro,"rival holds a shared low governor without a second penalty")
+	var launches=[]
+	for model in Run.Spec.FILES.size():
+		var f=race(0,1207,1,4,model)
+		var r=f.cars[0]
+		r.start=0
+		r.x=Run.LANES[0]
+		r.distance=0.
+		for t in 100:
+			r.step(true,false,0.,false,false)
+		launches.append(r.speed)
+	check(launches.max()-launches.min()<.01,"equal competition acceleration for all models on dry road")
+	var f=pack()
+	var r=f.cars[0]
+	check(r.race_result.key.begins_with("v2/"),"distinct records for revised grid")
+	for cap in Run.LIMITS:
+		var opts=Profile.DEFAULTS.duplicate()
+		opts.limit=cap
+		var limited=Field.new(opts,4,4,23000,1210,5,2,2,false)
+		for t in 960:
+			limited.step(true,false,0.,false,t>620)
+		check(limited.cars.all(func(car):return car.stats.peak<=minf(cap,270.) and car.fuel>=0),"field honours limit "+str(cap))
+
+func pack_contact_test():
+	var f=pack()
+	var a=f.cars[0]
+	var b=f.cars[1]
+	var c=f.cars[2]
+	for q in f.cars:
+		q.prev_x=q.x
+		q.prev_distance=q.distance
+	b.distance=a.distance+Run.Spec.LENGTH[a.model]+Run.Spec.LENGTH[b.model]+.15
+	c.distance=b.distance+Run.Spec.LENGTH[b.model]+Run.Spec.LENGTH[c.model]+.15
+	for q in [a,b,c]:
+		q.prev_distance=q.distance
+		q.speed=0.
+		q.base=0.
+	a.distance+=1.25
+	a.speed=270.
+	a.base=210.
+	f.resolve()
+	check(a.health<100 and b.health<100 and c.health<100,"chain reaction swept in chronological order")
+	check(a.distance<b.distance and b.distance<c.distance and c.speed>0,"no pileup tunnelling")
+	f=pack()
+	a=f.cars[0]
+	b=f.cars[1]
+	for q in f.cars:
+		q.prev_x=q.x
+		q.prev_distance=q.distance
+	b.distance=a.distance+Run.Spec.LENGTH[a.model]+Run.Spec.LENGTH[b.model]-.2
+	b.prev_distance=b.distance+.6
+	b.speed=-8.
+	f.resolve()
+	check(a.recovery==240 and b.recovery==240,"direct reverse impact disables both cars")
+	f=pack()
+	a=f.cars[0]
+	a.distance=a.finish_m-Run.Spec.LENGTH[a.model]+.01
+	a.base=-8.
+	a.speed=-8.
+	f.step(false,true,0,false,false)
+	check(not a.finished and a.nose()<a.finish_m,"reverse crossing grants no finish")
+
+func pass_cue_test():
+	var f=pack()
+	f.ticks=300
+	f.confirmed_rank=5
+	f.pending_rank=5
+	f.cars[0].distance=650.
+	for i in 14: f.standings()
+	check(f.rank==1 and not f.cue,"position is live before pass is confirmed")
+	f.cars[0].distance=100.
+	f.standings()
+	check(not f.cue,"transient pass stays quiet")
+	f.cars[0].distance=650.
+	for i in 16: f.standings()
+	check(f.cars[0].events.count("pass")==1 and f.cue.contains("1 / 5"),"one cue for settled overtake")
