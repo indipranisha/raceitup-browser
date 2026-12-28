@@ -105,7 +105,7 @@ a { color: #b8e9ff }
 </div>
 <section id="loading">
   <div class="launch">
-    <h1><img src="index.png?v=@SPLASH_HASH@" alt="RaceItUp"></h1>
+    <h1><img id="wordmark" alt="RaceItUp"></h1>
     <p class="intro">Customize your car and explore. Use WASD or arrow keys, or the on-screen controls.</p>
     <button id="start">Play</button>
     <progress id="progress" aria-label="Loading game" hidden></progress>
@@ -114,10 +114,40 @@ a { color: #b8e9ff }
   </div>
 </section>
 <div id="rotate">Turn your phone sideways for a wider view.</div>
-<script src="$GODOT_URL"></script>
 <script>
 // All URLs and byte counts come from the current export.
+const files = @WEB_FILES@;
 const packs = @WEB_PACKS@;
+function gameFile(path) {
+  return path + '?v=' + files[path];
+}
+
+// Give the first visit a chance to cache the initial download too. A blocked
+// or slow service worker must never prevent the normal network loader.
+async function enableCache() {
+  if (!('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
+  const registration = await sw.register('./cache-worker.js', {scope:'./', updateViaCache:'none'});
+  if (sw.controller && sw.controller.scriptURL === registration.active?.scriptURL) return;
+  await new Promise(resolve => sw.addEventListener('controllerchange', resolve, {once:true}));
+}
+
+const loader = Promise.race([
+  enableCache().catch(() => {}),
+  new Promise(resolve => setTimeout(resolve, 2000))
+]).then(() => {
+  document.getElementById('wordmark').src = gameFile('index.png');
+  for (const icon of document.querySelectorAll('link[data-game-icon]')) {
+    icon.href = gameFile(icon.dataset.gameIcon);
+  }
+  return new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = gameFile('$GODOT_URL');
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.head.append(script);
+  });
+});
 const config = $GODOT_CONFIG;
 const start = document.getElementById('start');
 const message = document.getElementById('message');
@@ -149,7 +179,7 @@ async function download(name, progress, cache = 'force-cache') {
 
 async function readPack(name, progress, cache, signal) {
   const {bytes, hash} = packs[name];
-  const url = name + '.pck?v=' + hash.slice(0, 16);
+  const url = gameFile(name + '.pck');
   const response = await fetch(url, {cache, signal});
   if (!response.ok) throw new Error(name + ' HTTP ' + response.status);
   const reader = response.body.getReader();
@@ -198,6 +228,7 @@ start.addEventListener('click', async () => {
 
     bar.max = config.fileSizes[config.executable + '.wasm'] + packs.index.bytes;
     config.onProgress = current => {engineBytes = current; update();};
+    if (!await loader) throw new Error('Engine script unavailable');
     engine = new Engine(config);
     const core = download('index', bytes => {packBytes = bytes; update();});
     await Promise.all([

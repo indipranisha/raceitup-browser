@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import struct
 
 
@@ -85,18 +86,37 @@ def split_pack(export):
     return result
 
 
+def cache_files(root):
+    # The pinned Godot loader constructs these URLs internally. Resolve them
+    # against the page's hashes without embedding other files' versions in JS.
+    loader = root / "index.js"
+    script = loader.read_text()
+    for suffix, count in (("wasm", 2), ("audio.worklet.js", 1), ("audio.position.worklet.js", 1)):
+        url = "`${loadPath}." + suffix + "`"
+        if script.count(url) != count:
+            raise ValueError(f"Unexpected Godot loader for {suffix}")
+        script = script.replace(url, f"gameFile({url})")
+    loader.write_text(script)
+    shutil.copyfile("web/cache-worker.js", root / "cache-worker.js")
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.iterdir()) if p.name.startswith(("index.", "fleet.", "tracks."))
+            and p.suffix in (".wasm", ".js", ".pck", ".png")}
+
+
 def build(root):
     packs = split_pack((root/"index.pck").read_bytes())
     for name, data in packs.items():
         (root/f"{name}.pck").write_bytes(data)
     html = root/"index.html"
-    version = hashlib.sha256((root/"index.png").read_bytes()).hexdigest()[:12]
-    config = {name: {"bytes": len(data), "hash": hashlib.sha256(data).hexdigest()}
+    files = cache_files(root)
+    config = {name: {"bytes": len(data), "hash": files[name + ".pck"]}
               for name, data in packs.items()}
     shell = html.read_text()
-    if shell.count("@WEB_PACKS@") != 1:
+    if shell.count("@WEB_PACKS@") != 1 or shell.count("@WEB_FILES@") != 1:
         raise ValueError("Expected fresh Godot export with web pack placeholder")
-    shell = shell.replace("@SPLASH_HASH@", version)
+    shell = shell.replace("@WEB_FILES@", json.dumps(files, separators=(",", ":")))
+    for icon in ("index.icon.png", "index.apple-touch-icon.png"):
+        shell = shell.replace(f'href="{icon}"', f'data-game-icon="{icon}"')
     shell = shell.replace("@WEB_PACKS@", json.dumps(config, separators=(",", ":")))
     shell, count = re.subn(r'("index\.pck":)\d+', lambda m: m[1]+str(len(packs["index"])), shell)
     if count != 1:
@@ -104,9 +124,11 @@ def build(root):
     html.write_text(shell)
     manifest = {}
     for p in sorted(root.iterdir()):
-        if p.is_file() and p.suffix in (".wasm", ".pck", ".js", ".html"):
+        if p.is_file() and p.suffix in (".wasm", ".pck", ".js", ".html", ".png"):
             data = p.read_bytes()
             manifest[p.name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            if p.suffix == ".png":
+                continue
             compressed = gzip.compress(data, compresslevel=9, mtime=0)
             p.with_name(p.name+".gz").write_bytes(compressed)
             print(f"{p.name}: {len(data)} bytes, {len(compressed)} gzip")

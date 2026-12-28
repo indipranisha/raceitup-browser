@@ -83,6 +83,8 @@ Serve HTTPS, `.wasm` as `application/wasm` and `.pck` as `application/octet-stre
 
 Upload each build as a complete unit. For repeat deployment, stage it in a separate directory and atomically replace the live directory where the host supports that operation. `build.json` records the generated files' sizes and SHA-256 hashes. The export is single-threaded with native extensions disabled, so it needs no cross-origin isolation headers or game server.
 
+Keep `cache-worker.js` at the same level as `index.html` and serve it as JavaScript. On HTTPS or localhost the worker checks `build.json` on repeat visits and reuses downloaded files by SHA-256 across game versions. A change inside a pack replaces that pack as a whole. Old copies are removed after the replacement is verified and stored. The cache is scoped to the game path and separate from saved profiles. If storage is blocked, cleared or evicted, the game can download the missing files again.
+
 The GitHub Actions browser workflow produces a downloadable `raceitup-browser-run` artifact. Repository Actions must be enabled to run it. The inherited desktop release and website workflows have `.disabled` extensions.
 
 ## Device expectations

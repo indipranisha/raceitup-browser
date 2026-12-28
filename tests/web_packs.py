@@ -15,6 +15,24 @@ html = (run / "index.html").read_text()
 packs = json.loads(re.search(r"const packs = (.+);", html)[1])
 manifest = json.loads((run / "build.json").read_text())
 assert set(packs) == {"index", "fleet", "tracks"}
+# An unchanged file must have the same cache key across releases.
+hashes = json.loads(re.search(r"const files = (.+);", html)[1])
+assert set(hashes) == set(manifest) - {"index.html", "cache-worker.js"}
+worker = (run / "cache-worker.js").read_text()
+assert worker == (root / "web/cache-worker.js").read_text()
+for filename in hashes:
+    assert f"'{filename}'" in worker, filename
+for filename, metadata in manifest.items():
+    data = (run / filename).read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    assert metadata == {"bytes": len(data), "sha256": digest}, filename
+    if filename in hashes:
+        assert hashes[filename] == digest, filename
+loader = (run / "index.js").read_text()
+for suffix in ("wasm", "audio.worklet.js", "audio.position.worklet.js"):
+    assert "gameFile(`${loadPath}." + suffix + "`)" in loader
+assert "gameFile('index.js')" in html and "gameFile('index.png')" in html
+assert html.count('data-game-icon=') == 2
 locations = {}
 for name, config in packs.items():
     filename = name + ".pck"
