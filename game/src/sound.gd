@@ -34,18 +34,17 @@ var paused = false
 # Same order as the garage models. Every profile has three continuous stems
 # synthesized at a reference speed of 2400 rpm by scripts/render_engines.py.
 const MOTORS=["hatch","suv","truck","sedan","van","gt","formula","scala","creta"]
-const REV_SCALE=[1.12,.83,.69,1.,.86,1.14,1.39,1.06,.89]
-# Compensate for the brighter induction bands of high-revving models.
-const TRIM_DB=[-1.,0.,1.,0.,0.,-2.,-5.,-1.,0.]
+const REV_SCALE=[.97,.83,.69,.95,.86,1.02,1.11,1.,.89]
+const TRIM_DB=[0.,0.,1.,0.,0.,-1.,-3.,0.,0.]
 const SHIFT_SCALE=[1.08,.88,.73,.98,.82,1.16,1.32,1.03,.92]
 # Reverse, neutral, then 1–6. Each gear has its own mesh ratio, gearbox
 # level and intake gain. Gear and RPM both come from the dashboard simulation.
 const MESH_RATIO=[1.36,1.,.68,.81,.93,1.04,1.14,1.22]
-const MESH_DB=[-26.,-80.,-32.,-34.,-36.,-38.,-40.,-42.]
-const INTAKE_DB=[-22.,-80.,-17.,-16.,-15.,-16.5,-18.,-20.]
+const MESH_DB=[-35.,-80.,-39.,-40.,-41.,-42.,-43.,-44.]
+const INTAKE_DB=[-29.,-80.,-25.,-24.,-24.,-25.,-26.,-27.]
 # A quick throttle blip on sports cars, a slower swell on heavier cars.
 # Peak RPM and time to peak (fraction of the entrance).
-const GROWL_PEAK=[3400.,2850.,2650.,3150.,2750.,4350.,4900.,3650.,3100.]
+const GROWL_PEAK=[2900.,2600.,2350.,2800.,2500.,3500.,3850.,3050.,2700.]
 const GROWL_RISE=[.26,.34,.39,.29,.33,.21,.18,.25,.31]
 var growl_length=0.
 var growl_age=0.
@@ -401,8 +400,8 @@ func update_growl(dt):
 	set_revs(lerpf(950.,GROWL_PEAK[vehicle],rev))
 	var envelope=smoothstep(0.,.055,t)*(1.-smoothstep(.61,1.,t))
 	var db=linear_to_db(maxf(.0001,envelope*prefs.sound/100.))+TRIM_DB[vehicle]
-	engine.volume_db=db-16.+4.*rev
-	load_motor.volume_db=db-27.+13.*throttle
+	engine.volume_db=db-17.+4.*rev
+	load_motor.volume_db=db-32.+10.*throttle
 
 func mix_motor(r,db):
 	if r and r.start and growl_length>0 and r.model==vehicle: return
@@ -416,10 +415,13 @@ func mix_motor(r,db):
 	var revs=clampf((r.rpm-850.)/6100.,0.,1.)
 	var clutch=sin(PI*r.shift_ticks/10.)
 	var driving=(r.throttle or r.gear<0) and not r.braking
+	# Holding the accelerator at the governor needs less air than pulling
+	# through the gears. Ease the intake back in as Nitrox ramps up.
+	var cruise=smoothstep(.86,1.,r.base/r.speed_cap())*(1.-r.boost_power)
 	set_revs(r.rpm)
 	gearbox.pitch_scale=r.rpm/2400.*MESH_RATIO[slot]
-	engine.volume_db=db-21.+4.*revs-5.*clutch
-	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-12.*clutch-(0. if driving else 14.) if r.gear else -80.
+	engine.volume_db=db-19.+5.*revs-2.5*clutch-(2.5*cruise if driving else 3.)
+	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-7.*clutch-(8.*cruise if driving else 14.) if r.gear else -80.
 	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-(0. if driving else 5.) if r.gear else -80.
 
 var rivals=[]
@@ -454,7 +456,7 @@ func mix_rivals(r,db):
 		# Project velocity onto the listener axis for a smooth Doppler shift.
 		var closing=clampf(speed*t.d/maxf(distance,1.),-46.,46.)
 		voice.pitch_scale=clampf(t.rpm/2400.*343./(343.-closing),.5,2.8)
-		voice.volume_db=db+TRIM_DB[t.model]-24.-distance*.65
+		voice.volume_db=db+TRIM_DB[t.model]-29.-distance*.65
 
 func drive(r):
 	if closing: return

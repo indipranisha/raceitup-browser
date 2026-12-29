@@ -33,6 +33,7 @@ func exercise():
 		sound.drive(r)
 		check(sound.vehicle==model and sound.engine.stream==sound.sample(sound.motor_key("exhaust")),"entrance model")
 		check(sound.engine.volume_db> -80 and sound.load_motor.volume_db> -80 and sound.gearbox.volume_db<=-80,"stationary rev during countdown")
+		check(sound.engine.volume_db>=sound.load_motor.volume_db+6.,"exhaust leads the entrance rev")
 		var peak=sound.engine.pitch_scale
 		sound.update_growl(.55)
 		check(sound.engine.pitch_scale<peak,"growl settles")
@@ -59,6 +60,9 @@ func exercise():
 			r.shift_ticks=0
 			sound.drive(r)
 			check(sound.engine.pitch_scale>idle and sound.gearbox.volume_db> -80,"rev and mesh")
+			check(sound.engine.pitch_scale==sound.load_motor.pitch_scale,"intake follows the same crank")
+			check(sound.engine.volume_db>=sound.load_motor.volume_db+5.,"exhaust leads under load")
+			check(sound.engine.volume_db>=sound.gearbox.volume_db+15.,"gear noise stays in the background")
 			check(not ratios.has(sound.gearbox.pitch_scale),"gear-specific ratio")
 			ratios.append(sound.gearbox.pitch_scale)
 			var open=sound.load_motor.volume_db
@@ -82,10 +86,20 @@ func exercise():
 		check(r.gear==5,"fifth before 72 km/h")
 		for speed in [72.,71.,90.]:
 			r.speed=speed
+			r.base=speed
 			for i in 40: r.transmission()
 			sound.drive(r)
 			check(r.gear==6 and sound.engine.pitch_scale<fifth_pitch,"lower pitch in sixth at %d km/h"%speed)
 		check(absf(r.rpm-3000.)<1.,"First Drive cruising RPM")
+		var steady=sound.load_motor.volume_db
+		var steady_pitch=sound.engine.pitch_scale
+		r.traffic.clear()
+		for i in 100: r.step(true,false,0.,false,true)
+		sound.drive(r)
+		check(sound.load_motor.volume_db>steady+5. and sound.engine.pitch_scale>steady_pitch,"Nitrox restores load")
+		for i in 120: r.step(true,false,0.,false,false)
+		sound.drive(r)
+		check(is_equal_approx(sound.load_motor.volume_db,steady) and is_equal_approx(sound.engine.pitch_scale,steady_pitch),"settles after Nitrox")
 		r.recovery=10
 		sound.drive(r)
 		check(voices.all(func(v): return v.volume_db<=-80),"repair")

@@ -7,6 +7,7 @@
 ## Next release
 
 - [Automatic gearbox and engine pitch](docs/Release-next.md) will adapt to the selected speed limit so the engine settles into sixth before reaching top speed.
+- All nine cars have a deeper exhaust note, less gearbox whine and a quieter intake at cruising speed.
 
 ## 0.10.1 · Road rendering, mirrors and touch controls
 
