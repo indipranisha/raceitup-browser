@@ -460,7 +460,7 @@ func clear_controls():
 	blocked_touch.clear()
 
 func pad_down(action):
-	return action in fingers.values()
+	return fingers.find_key(action)!=null
 
 func down(action,a,b=KEY_NONE):
 	return pad_down(action) or keys.has(a) or keys.has(b)
@@ -497,13 +497,13 @@ func _input(e):
 		keyboard_drive=false
 	if page=="garage" and garage.interact(e): return
 	if page=="race" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
-		drive_pointer(e.index,e.position,e is InputEventScreenTouch and not e.pressed)
+		drive_pointer(e.index,e.position,e is InputEventScreenTouch and (e.canceled or not e.pressed))
 		return
 	# A touch can also generate a mouse click. A second pointer would keep
 	# the original accelerator pressed when the finger moves away.
 	if page=="race" and e.device!=InputEvent.DEVICE_ID_EMULATION:
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-			drive_pointer(MOUSE_POINTER,e.position,not e.pressed)
+			drive_pointer(MOUSE_POINTER,e.position,e.canceled or not e.pressed)
 		elif e is InputEventMouseMotion and fingers.has(MOUSE_POINTER):
 			drive_pointer(MOUSE_POINTER,e.position,not (e.button_mask & MOUSE_BUTTON_MASK_LEFT))
 	if not e is InputEventKey: return

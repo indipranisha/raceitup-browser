@@ -158,3 +158,18 @@ func check_visibility(world,r):
 	world.draw_race(r,0,0.)
 	check(car.shell.visible and car.lacquer.get_shader_parameter("protection")==0.,"shield expired")
 	check(car.lacquer.get_shader_parameter("night_fill")==0.,"no fill in daylight")
+
+	# Night, dusk, dawn and daylight repeat across two clock wraps. Verify
+	# that the mirror can sleep and resume in the middle of a transition.
+	for cycle in 2:
+		for clock in [20700,26400,35999,0,2700,9000]:
+			r.world=clock
+			r.opts.mirror=false
+			world.draw_race(r,0,.01)
+			check(not world.quality.mirror_due,"hidden mirror")
+			r.opts.mirror=true
+			world.draw_race(r,0,.01)
+			check(world.quality.mirror_due and world.rear.global_transform.is_finite(),"live mirror")
+			var fill=car.lacquer.get_shader_parameter("night_fill")
+			var expected=0. if clock==9000 else (.5 if clock in [2700,20700] else 1.)
+			check(absf(fill-expected)<.001,"sky fill at %d"%clock)

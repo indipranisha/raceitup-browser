@@ -509,7 +509,7 @@ void fragment(){
 			// Use the final panel colour so light decals and stripes stay unchanged.
 			float dark=1.-smoothstep(.09,.24,max(base.r,max(base.g,base.b)));
 			float sky_fill=smoothstep(-.2,.6,reflection.y);
-			emission+=vec3(.62,.78,1.)*night_fill*dark*coat*(.065+.065*sky_fill+.19*grazing);
+			emission+=vec3(.62,.78,1.)*night_fill*dark*coat*(.065+.065*sky_fill+.24*grazing);
 			// Rolled lips, lower body occlusion and a pressed shoulder.
 			if(model!=6 && side){
 				float arch=abs(tire-axle.z*1.116);
