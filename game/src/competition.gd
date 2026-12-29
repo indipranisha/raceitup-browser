@@ -173,6 +173,9 @@ func snapshot():
 # Prefer the largest gap after accounting for a full second of approach.
 func rejoin(r):
 	var best=-INF
+	# Prefer the current lane on ties. Re-evaluating at Go should not
+	# teleport a driver across a clear road after the countdown.
+	var preferred=r.x
 	for x in Run.LANES:
 		var gap=200.
 		for q in cars:
@@ -183,7 +186,7 @@ func rejoin(r):
 			var d=delta(r,q)
 			var closing=maxf(0.,-signf(d)*q.speed/3.6)
 			gap=minf(gap,absf(d)-closing-Spec.LENGTH[q.model]-Spec.LENGTH[r.model])
-		if gap>best:
+		if gap>best or (gap==best and absf(x-preferred)<absf(r.last_safe-preferred)):
 			best=gap
 			r.last_safe=x
 	r.forming=false
@@ -193,7 +196,7 @@ func assist(r):
 	r.safe_cap=INF
 	if r.level>=2 and not r.opts.assist and not r.opts.slow: return
 	for q in cars:
-		if q==r or q.finished or q.recovery or q.shield or absf(q.x-r.x)>2.38: continue
+		if q==r or q.finished or q.recovery or q.shield>Run.HZ*2 or absf(q.x-r.x)>2.38: continue
 		var d=delta(r,q)
 		if d>0 and (q.speed<r.speed or d<Spec.LENGTH[r.model]+Spec.LENGTH[q.model]+1.):
 			r.safe_cap=minf(r.safe_cap,r.following_speed({"model":q.model},d,maxf(0.,q.speed/3.6),r.opts.limit))
@@ -205,7 +208,10 @@ func step(gas,reverse,turn,brake,boost):
 		if r.finished: continue
 		if r.recovery==121 or r.recovery==1:
 			rejoin(r)
-			if r.recovery==1: r.x=r.last_safe
+			if r.recovery==1:
+				r.x=r.last_safe
+				if r.tour: r.ring_pose()
+				r.chassis.sample(r)
 		if i:
 			brains[i].decide(self,r)
 		assist(r)
@@ -261,7 +267,9 @@ func displacement(r,t):
 func contact_time(p,t):
 	var a=cars[p.a]
 	var b=cars[p.b]
-	if a.finished or b.finished or a.recovery or b.recovery: return INF
+	if a.finished or b.finished or a.recovery or b.recovery:
+		p.ghost=false
+		return INF
 	var d=delta(a,b)
 	if absf(d)>11. or absf(b.x-a.x)>4.:
 		p.ghost=false

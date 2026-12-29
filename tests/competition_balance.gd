@@ -13,9 +13,12 @@ func _initialize():
 		printerr("Invalid speed cap, trial count or shard")
 		quit(2)
 		return
-	for idx in range(int(args[0]),8*n,int(args[1])):
-		var map=idx%8
-		var trial=floori(idx/8.)
+	# Rotate map assignment between workers so no single process has
+	# to run all World Tour laps. Keep the original seed for every case.
+	for job in range(int(args[0]),8*n,int(args[1])):
+		var trial=floori(job/8.)
+		var map=(job+floori(trial/4.))%8
+		var idx=trial*8+map
 		var seed_value=10000+idx+(int(args[3]) if args.size()>3 else 0)
 		var settings=Profile.DEFAULTS.duplicate()
 		settings.limit=cap

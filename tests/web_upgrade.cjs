@@ -1,4 +1,4 @@
-// node tests/web_upgrade.cjs <0.9.8 run directory> [0.9.9 run directory]
+// node tests/web_upgrade.cjs <previous run directory> [candidate run directory]
 // All profile bytes come from the exported game running inside this test.
 const {spawnSync} = require('node:child_process');
 const path = require('node:path');
