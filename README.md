@@ -4,6 +4,13 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.10.0 · Four-car pacing and safer recovery
+
+- Four-car races use new opponent pacing for Low, Medium and High. Rivals choose their pace before the lights change. The game keeps the same speed and Nitrox limits for everyone.
+- Traffic leaves more space for a lane change at high speed. A signalling car checks the gap again before swinging back, and the extra clearance on hills now includes Candy Circuit and Car World.
+- Drivers look ahead as respawn protection wears off. Opponents start leaving room before your shield ends. A repaired car stays in its current lane when several gaps are equally safe.
+- In Free Roam and Solo Race, recovery takes account of a rising Nitrox boost and steering across lanes. World Tour checks the path around the ring as well.
+
 ## 0.9.9 · Speed choices and night driving
 
 - **Settings → Random Free Roam speed** saves your choice of 90, 120 or 150 km/h. The shuffle shows your selection and any lower global limit. Regular Free Roam keeps its own level.
@@ -113,10 +120,11 @@ The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](doc
 Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or later. Replace the first path with the folder containing the old `index.pck`.
 
 ```sh
-node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
+PREVIOUS=0.9.8 node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
+PREVIOUS=0.9.9 node tests/web_upgrade.cjs /path/to/0.9.9/run dist/run
 node tests/web_cache.cjs /path/to/0.9.8/run dist/run
 ```
 
-The first test creates two drivers in the old game, transfers the save to a fresh 0.9.9 engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.
+The first test creates two drivers in the old game, transfers the save to the candidate engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.
 
 These tests use the headless game and simulated browser storage. Before release, check the rendered game, IndexedDB persistence and service worker registration in a browser over HTTPS or localhost.

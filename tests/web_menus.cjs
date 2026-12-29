@@ -47,6 +47,9 @@ async function test() {
   }
   engine.copyToFS('/test.gd', fs.readFileSync(path.join(__dirname, suite + '.gd')));
   if (upgrade) {
+    const target = fs.readFileSync(path.join(__dirname, '../game/project.godot'), 'utf8').match(/^config\/version="([^"]+)"/m)[1];
+    engine.copyToFS('/target-version', Buffer.from(target));
+    engine.copyToFS('/previous-version', Buffer.from(process.env.PREVIOUS || '0.9.9'));
     engine.copyToFS('/phase', Buffer.from(phase));
     if (phase !== 'seed') engine.copyToFS('/previous.json', fs.readFileSync(0));
   }

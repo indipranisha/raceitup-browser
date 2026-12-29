@@ -49,18 +49,31 @@ const PACE_TRIM={
 	2639: [[-10,  1, -2,  4, 13], [ -8,  2, -3,  3, 11], [ -2,  4, -1,  0,  5]],
 }
 
+# With three opponents there is one fewer chance of meeting a fast
+# rival. Compensate at grid creation, especially in short sprints where
+# launch delay matters most. Units are thousandths of the normal cap.
+const FOUR_CAR_TRIM={
+	1000: [10.,10.,3.],
+	2000: [6.,6.,5.],
+	2639: [7.,6.5,5.],
+	3000: [5.,5.,5.],
+	5000: [5.,5.,5.5],
+}
+
 # Called once when building the field. No track-specific result selection,
 # player history or live position can influence the driver's pace target.
 func set_course(tier,metres):
 	var distance=roundi(metres)
 	if PACE_TRIM.has(distance):
-		pace+=PACE_TRIM[distance][skill][tier]*.001
+		pace+=(PACE_TRIM[distance][skill][tier]+FOUR_CAR_TRIM[distance][skill])*.001
 
 func reset_lane(index):
 	lane=index
 	target=index
 	wait=0
 	stalled=0
+	brake=false
+	steer=0.
 	clear_ticks=0
 	signal_tick=-1
 	opportunity=-1
@@ -74,6 +87,8 @@ func safe_distance(v,u,grip,grade):
 	var reserve=v*reaction/60.+maxf(0.,v*v/(2.*braking)-maxf(0.,u)**2/48.)
 	return 2.+maxf(v*(HEADWAY[skill]+(.16 if style==0 else 0.)),reserve)
 
+# Reserve the final two seconds of a returning car’s shield so a pass
+# cannot commit to a gap that closes as soon as protection ends.
 # Compare projected progress over three seconds. Reservations are made from
 # the common snapshot in entrant order, so two racers can't claim the same gap.
 func space(field,r,index,changing):
@@ -81,7 +96,7 @@ func space(field,r,index,changing):
 	var v=maxf(0.,r.speed/3.6)
 	var reach=3.*minf(r.opts.limit,Run.CAPS[r.level]+60.)/3.6
 	for other in field.cars:
-		if other==r or other.finished or other.recovery or other.shield: continue
+		if other==r or other.finished or other.recovery or other.shield>Run.HZ*2: continue
 		var d=field.delta(r,other)
 		var margin=Run.Spec.WIDTH[r.model]+Run.Spec.WIDTH[other.model]+.4
 		var end=other.x+clampf(other.chassis.lateral,-3.5,3.5)
@@ -155,7 +170,7 @@ func decide(field,r):
 	var v=maxf(0.,r.speed/3.6)
 	var runway=INF
 	for other in field.cars:
-		if other==r or other.finished or other.recovery or other.shield: continue
+		if other==r or other.finished or other.recovery or other.shield>Run.HZ*2: continue
 		var d=field.delta(r,other)
 		if absf(d)>230.: continue
 		var gap=absf(d)-Run.Spec.LENGTH[r.model]-Run.Spec.LENGTH[other.model]

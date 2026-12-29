@@ -140,7 +140,13 @@ func shield_conflict(r,t):
 		var ahead=angle_difference(angle_now,t.orbit)*R
 		var closing=r.speed/3.6*heading.dot(road)-t.velocity
 		var span=Spec.LENGTH[r.model]+Spec.LENGTH[t.model]+1.
-		return absf(pos.length()-t.pos.length())<Spec.WIDTH[r.model]+Spec.WIDTH[t.model]+.34 and (absf(ahead)<span or (ahead*closing>0. and absf(ahead)<absf(closing)+span))
+		var gain=r.exit_gain()*heading.dot(road)
+		var end=ahead-closing-gain
+		if minf(ahead,minf(ahead-closing,end))>span or maxf(ahead,maxf(ahead-closing,end))< -span: return false
+		var offset=pos.length()-t.pos.length()
+		var drift=clampf(heading.dot(radial(angle_now))*r.speed/3.6,-3.5,3.5)
+		var width=Spec.WIDTH[r.model]+Spec.WIDTH[t.model]+.34
+		return minf(offset,offset+drift)<width and maxf(offset,offset+drift)>-width
 	var delta=t.pos-pos
 	var axis=facing(t.orbit)
 	return Spec.sweep(delta,delta+axis*t.velocity-heading*r.speed/3.6,heading,axis,r.model,t.model)>=0

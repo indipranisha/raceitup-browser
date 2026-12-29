@@ -392,6 +392,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 			chassis.repair()
 			edge_contact.clear()
 			x = last_safe
+			prev_x = x
 			if tour and entrant<0: tour.restore(self)
 			chassis.sample(self)
 			for t in (traffic if entrant<0 else []):
@@ -524,7 +525,7 @@ func recycle(t):
 	assign_plate(t)
 	var lane = rng.randi_range(0,3)
 	var d = rng.randf_range(171,187)
-	if route in [1,2,4] and sin((distance+d)/48.0)>0.48: d+=42
+	if Handling.ELEVATION[route]>1. and sin((distance+d)/48.0)>0.48: d+=42
 	if lane<2 and speed<12: d = -d
 	# Reserve the player's lane-change distance even when traffic is
 	# recycled during a full-speed run or a crowded respawn.
@@ -562,22 +563,37 @@ func approaching_lane(t,offset=0.):
 
 # Anticipate the first unprotected second, including a move across the road.
 # Keep unrelated traffic in place so the road does not empty on respawn.
+func exit_gain():
+	# One second of acceleration plus the fastest part of the Nitrox ramp.
+	# Bound the extra travel by the remaining headroom under both caps.
+	if not throttle: return 0.
+	var cap=minf(opts.limit,CAPS[level]+BOOST_KMH)
+	var extra=ACCEL_KMH_S[level]*(1.+BOOST_KMH/CAPS[level])
+	if boost: extra+=BOOST_KMH*1.5/BOOST_RISE
+	return minf(maxf(0.,cap-speed)/3.6,extra/7.2)
+
 func shield_conflict(t):
 	if not shield or shield>HZ: return false
 	var closing=speed/3.6-t.velocity
 	var buffer=Spec.LENGTH[model]+Spec.LENGTH[t.get("model",0)]+1.
 	# A driver may still be accelerating and steering as protection ends.
-	var gain=ACCEL_KMH_S[level]/7.2 if throttle else 0.
+	var gain=exit_gain()
 	if t.d>buffer+maxf(0.,closing+gain) or t.d< -buffer+minf(0.,closing): return false
 	if approaching_lane(t): return true
-	var horizon=clampf((absf(t.d)-buffer)/maxf(1.,absf(closing)),0.,1.)
-	return approaching_lane(t,clampf(chassis.lateral*horizon,-3.5,3.5))
+	# Sweep to the far edge of the possible encounter. Testing just the
+	# endpoint can miss a car between our current and projected positions.
+	var horizon=clampf((absf(t.d)+buffer)/maxf(1.,absf(closing)),0.,1.)
+	var shift=clampf(chassis.lateral*horizon,-3.5,3.5)
+	return approaching_lane(t,shift) or approaching_lane(t,shift*.5)
 
 func traffic_spacing(forward):
 	# Include bumper lengths and time to clear one lane at current speed.
 	var pace=maxf(0.,speed/3.6)
 	if not forward: pace+=TRAFFIC_KMH[level]/3.6
-	return maxf(40.,pace*.8+6.)
+	# Allow one second at full closing speed plus both bumper lengths.
+	# Hold a reserve while accelerating so a boost cannot outrun the gap.
+	if throttle: pace+=exit_gain()
+	return maxf(40.,pace+7.)
 
 func room_to_change(t,preview):
 	# Bound average speed over the warning interval, assuming full throttle
@@ -657,7 +673,7 @@ func update_traffic(dz,tick_fraction=1.):
 				planned = lerpf(LANES[t.lane],LANES[t.to],a)
 				# Never start the return swing across an approaching car.
 				# If the player caught up, stay in the new lane instead.
-				if t.back and t.turn>=90 and t.turn<=150 and not open_lane(t,t.turn*DT):
+				if t.back and t.turn>=90 and t.turn<=150 and not open_lane(t,t.turn*DT+.5):
 					t.back=false
 				if not t.back and t.turn<=150:
 					t.lane=t.to

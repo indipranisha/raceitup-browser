@@ -15,7 +15,8 @@ func _initialize():
 func exercise():
 	var phase = FileAccess.get_file_as_string("/phase")
 	var version = ProjectSettings.get_setting("application/config/version")
-	check(version == ("0.9.8" if phase == "seed" else "0.9.9"), "unexpected export " + str(version))
+	var previous = FileAccess.get_file_as_string("/previous-version")
+	check(version == (previous if phase == "seed" else FileAccess.get_file_as_string("/target-version")), "unexpected export " + str(version))
 	if phase == "seed":
 		var old = Profile.new(SAVE)
 		old.data.options.mute = true
@@ -31,7 +32,11 @@ func exercise():
 		old.data.records = {"Solo": {"time": {"value": 45, "metres": 1000, "hits": 0, "date": "2026-12-28", "car": "Hatchback"}}}
 		check(old.switch_player("Second"), "second driver")
 		old.data.stamps = [0]
-		check(not old.data.options.has("random_speed") and old.save(), "original save")
+		if previous == "0.9.8":
+			check(not old.data.options.has("random_speed"), "legacy defaults")
+		else:
+			old.data.options.random_speed = 120
+		check(old.save(), "original save")
 	else:
 		var file = FileAccess.open(SAVE, FileAccess.WRITE)
 		file.store_buffer(FileAccess.get_file_as_bytes("/previous.json"))
@@ -45,7 +50,7 @@ func exercise():
 		check(data.options.view == 4 and data.options.mute, "settings")
 		check(data.others.First.stamps == [2, 4] and data.others.First.records.Solo.time.value == 45, "solo records")
 		if phase == "race":
-			check(data.options.random_speed == 90, "legacy speed default")
+			check(data.options.random_speed == (90 if previous == "0.9.8" else 120), "migrated speed")
 			await race(profile)
 		else:
 			check(data.options.random_speed == 150, "saved speed")
