@@ -52,10 +52,11 @@ func race_rejoin(route):
 	f.assist(a)
 	check(a.safe_cap<150.,"assist anticipates shield expiry")
 
-func escape(route,id,side):
+func escape(route,id,side,position):
 	var r=Run.new(Profile.DEFAULTS,4,route,true,0,136,id)
 	r.start=0
-	r.distance=55.
+	r.distance=position
+	r.prev_distance=position
 	r.base=210.
 	r.speed=270.
 	r.boost_ramp=1.
@@ -67,14 +68,21 @@ func escape(route,id,side):
 	lead.v=16.
 	lead.lane=0 if side>0 else 1
 	lead.to=lead.lane
-	r.traffic=[lead]
+	# Keep a second car in the escape lane, staggered by a full boost gap.
+	var staggered=r.traffic[3]
+	staggered.lane=lead.lane ^ 1
+	staggered.to=staggered.lane
+	staggered.x=Run.LANES[staggered.lane]
+	staggered.v=lead.v
+	staggered.d=lead.d+r.traffic_spacing(true)+12.
+	r.traffic=[lead,staggered]
 	check(not r.open_lane(lead),"no cut-in on approach")
 	var target=r.x+side*3.5
 	# Allow 20 ticks to react, then actually steer past the obstacle.
 	for tick in 105:
 		var turn=side if tick>=20 and (target-r.x)*side>.36 else 0
 		r.step(true,false,turn,false,true)
-	check(r.stats.hits==0 and lead.d<0. and r.x<0.,"escape %d/%d/%d"%[route,id,side])
+	check(r.stats.hits==0 and lead.d<0. and r.x<0.,"escape %d/%d/%d at %.1f"%[route,id,side,position])
 	check(r.traffic_spacing(true)>=82. and r.traffic_spacing(false)>=110.,"boost spacing")
 	r.shield=1
 	r.speed=160.
@@ -101,6 +109,9 @@ func _initialize():
 	for route in Run.MAPS.size(): race_rejoin(route)
 	for route in Run.COURSES:
 		for id in Run.Spec.FILES.size():
-			for side in [-1,1]: escape(route,id,side)
+			for side in [-1,1]:
+				# Original approach, crest, trough and a later road bend.
+				for position in [55.,24.*PI,72.*PI,608.]:
+					escape(route,id,side,position)
 	print("Traffic and recovery ",checks," checks, ",failures," failures")
 	quit(int(failures>0))

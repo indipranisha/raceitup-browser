@@ -4,6 +4,13 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.10.1 · Road rendering, mirrors and touch controls
+
+- The game now reuses the shape of each road section while you drive through it, cutting repeated work on hills and bends.
+- The rear-view mirror refreshes immediately when switched back on. Uneven frame times no longer discard small amounts of time between updates.
+- Dark paint catches a little more light along the edges at night.
+- If the system cancels one touch, that control releases while your other fingers keep steering or accelerating.
+
 ## 0.10.0 · Four-car pacing and safer recovery
 
 - Four-car races use new opponent pacing for Low, Medium and High. Rivals choose their pace before the lights change. The game keeps the same speed and Nitrox limits for everyone.
@@ -115,14 +122,15 @@ The build uses the Godot 4.4 PCK format. It preserves the original resource byte
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.
 
-### Check upgrades from 0.9.8 to 0.9.9
+### Check browser upgrades
 
 Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or later. Replace the first path with the folder containing the old `index.pck`.
 
 ```sh
 PREVIOUS=0.9.8 node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
 PREVIOUS=0.9.9 node tests/web_upgrade.cjs /path/to/0.9.9/run dist/run
-node tests/web_cache.cjs /path/to/0.9.8/run dist/run
+PREVIOUS=0.10.0 node tests/web_upgrade.cjs /path/to/0.10.0/run dist/run
+node tests/web_cache.cjs /path/to/0.10.0/run dist/run
 ```
 
 The first test creates two drivers in the old game, transfers the save to the candidate engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.

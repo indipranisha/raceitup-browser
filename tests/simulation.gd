@@ -96,6 +96,15 @@ func test_scaling():
 			q.sample(1.0/30)
 			if q.mirror_tick(1.0/30): count+=1
 		check(q.tier==mini(tier,max_tier) and count>=300,"manual preset with live mirror")
+	q.configure(1,"GPU")
+	var updates=0
+	for i in 100:
+		for delta in [.02,.06,.02]:
+			if q.mirror_tick(delta): updates+=1
+	check(updates==200,"uneven mirror cadence")
+	check(not q.mirror_tick(.1,false) and not q.mirror_due,"hidden mirror sleeps")
+	check(q.mirror_tick(.001,true),"immediate mirror on re-enable")
+	check(q.mirror_tick(2.) and not q.mirror_tick(.001),"no catch-up burst after stall")
 	var r=test_run()
 	ticks(r,1,true,false,1)
 	check(r.speed>0 and r.steer>0,"immediate throttle and steering response")

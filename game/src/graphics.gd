@@ -37,6 +37,7 @@ func reset_sample():
 	slow = 0
 	fast = 0
 	mirror_elapsed = 0.0
+	mirror_hidden=false
 	mirror_due = true
 
 func sample(dt):
@@ -75,9 +76,22 @@ func sample(dt):
 	reset_sample()
 	return true
 
-func mirror_tick(dt):
+var mirror_hidden=false
+
+func mirror_tick(dt,enabled=true):
+	# A hidden mirror has no pending frames. Draw immediately on reopening.
+	if not enabled:
+		mirror_hidden=true
+		mirror_due=false
+		return false
+	if mirror_hidden or dt==0:
+		mirror_hidden=false
+		mirror_elapsed=0.
+		mirror_due=true
+		return true
 	var interval = 1./(15 if economy else [0,20,30,60][tier])
-	mirror_elapsed+=dt
-	mirror_due = mirror_elapsed+0.00001>=interval or dt==0
-	if mirror_due: mirror_elapsed=maxf(0.0,mirror_elapsed-interval) if dt<interval else 0.0
+	# Preserve phase on uneven frames, without a burst after a long stall.
+	mirror_elapsed+=minf(dt,interval*2.)
+	mirror_due=mirror_elapsed+.00001>=interval
+	if mirror_due: mirror_elapsed=maxf(0.,mirror_elapsed-interval) if mirror_elapsed<2.*interval else 0.
 	return mirror_due

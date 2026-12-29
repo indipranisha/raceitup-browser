@@ -9,6 +9,7 @@ var race
 var view = 0
 var warm = 0.0
 var elapsed = 0.0
+var last_us=0
 var times = []
 var mirror_frames = 0
 var duration=3.
@@ -19,7 +20,7 @@ func _initialize():
 	boot.call_deferred()
 
 func boot():
-	root.size=Vector2i(1920,1080)
+	root.size=Vector2i(1280,720) if "--720p" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
 	nitrox="--nitrox" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seconds="): duration=clampf(float(arg.get_slice("=",1))/Run.VIEWS.size(),3.,3600.)
@@ -38,6 +39,9 @@ func boot():
 		if a.begins_with("--map="): route=clampi(int(a.get_slice("=",1)),0,Run.MAPS.size()-1)
 	race=Run.new(pref,4,route,true,26000,123)
 	race.start=0
+	if "--lights-off" in OS.get_cmdline_user_args():
+		race.opts.auto_lights=false
+		race.lamps=false
 	race.base=Run.CAPS[race.level]
 	world.driving(Car.design(),race,mirror)
 	print("GPU ",RenderingServer.get_video_adapter_name()," ",root.size)
@@ -52,9 +56,13 @@ func _process(dt):
 	world.draw_race(race,view,dt)
 	if warm<1.0:
 		warm+=dt
+		last_us=Time.get_ticks_usec()
 		return false
-	times.append(dt*1000)
-	elapsed+=dt
+	# The engine caps dt during stalls. Use monotonic time to include them.
+	var now=Time.get_ticks_usec()
+	times.append((now-last_us)*.001)
+	elapsed+=(now-last_us)*.000001
+	last_us=now
 	if world.quality.mirror_due: mirror_frames+=1
 	if not world.cam.global_transform.is_finite() or not is_finite(race.speed) or race.speed>270.01:
 		printerr("FAIL nonfinite camera or invalid speed")

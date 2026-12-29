@@ -106,6 +106,22 @@ func test():
 	if await wait_for_page("race"):
 		check(game.run.model==7 and game.run.route==4 and game.world.car.model==7,"resumed selected drive")
 		check(game.run.elapsed==0 and game.run.start>0,"no driving before countdown")
+		var finger=InputEventScreenTouch.new()
+		finger.index=0
+		finger.pressed=true
+		finger.position=game.pads.forward.get_global_rect().get_center()
+		game._input(finger)
+		check(game.down("forward",KEY_W),"touch accelerator")
+		finger.index=1
+		finger.position=game.pads.left.get_global_rect().get_center()
+		game._input(finger)
+		check(game.down("left",KEY_A),"multi-touch steering")
+		finger.canceled=true
+		game._input(finger)
+		check(not game.down("left",KEY_A) and game.down("forward",KEY_W),"cancel steering independently")
+		finger.index=0
+		game._input(finger)
+		check(not game.down("forward",KEY_W),"cancel throttle")
 		game.home()
 		game.random_roam()
 		check(game.page=="shuffle" and game.shuffle.previews.size()==9,"all random car previews")
