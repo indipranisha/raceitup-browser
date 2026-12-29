@@ -26,6 +26,7 @@ func exercise():
 		for body in Car.TYPES.size():
 			var d=Car.design(body)
 			d.tyre=tyre
+			d.body="#000000" if tyre==0 else Car.PALETTE[-1]
 			d.name="ROAD"
 			d.brand="NORTH"
 			d.logo="initials"
@@ -89,7 +90,9 @@ func exercise():
 			for view in 5:
 				for frame in 4:
 					world.draw_race(r,view,1.0/60)
-					if RenderingServer.render_loop_enabled:
+					if DisplayServer.get_name()=="headless":
+						await process_frame
+					elif RenderingServer.render_loop_enabled:
 						await RenderingServer.frame_post_draw
 					else:
 						await process_frame
@@ -114,8 +117,44 @@ func exercise():
 					check(is_equal_approx(hub.position.y,world.car.radius+wheel.bump-wheel.compression),"wheel travel")
 				if "--snapshots" in OS.get_cmdline_user_args():
 					root.get_texture().get_image().save_png("user://night-%d-%d-%d.png"%[body,tyre,view])
+			check_visibility(world,r)
 			mirror.free()
 	for suffix in ["",".bak"]:
 		if FileAccess.file_exists(storage+suffix): DirAccess.remove_absolute(storage+suffix)
 	print("NIGHT MATRIX ",count," combinations, ",failures," failures")
 	quit(1 if failures or count!=Car.TYPES.size()*15 else 0)
+
+func check_visibility(world,r):
+	var car=world.car
+	var hood=world.hood.get_child(0).material_override
+	var paint=car.lacquer.get_shader_parameter("paint")
+	r.lamps=false
+	world.draw_race(r,0,0.)
+	check(car.lacquer.get_shader_parameter("night_fill")==1. and not car.beams[0].visible,"night reflections independent of headlights")
+	if car.model!=4: check(hood.get_shader_parameter("night_fill")==1.,"bonnet at night")
+	r.lamps=true
+	for view in [0,4]:
+		r.shield=Run.SHIELD_TICKS
+		world.draw_race(r,view,0.)
+		var pose=world.cam.transform
+		check(car.shell.visible,"visible at Go")
+		r.shield-=15
+		world.draw_race(r,view,0.)
+		for item in car.get_children():
+			if item is Node3D: check(item.visible==(item in car.beams),"only beams remain during blink")
+		check(world.cam.transform.is_equal_approx(pose),"stable camera during blink")
+		r.shield-=3
+		world.draw_race(r,view,0.)
+		check(car.shell.visible and car.wheels[0][0].visible and car.get_node("RearPlate").visible,"whole car returns")
+		check(car.lacquer.get_shader_parameter("protection")==0. and car.lacquer.get_shader_parameter("paint")==paint,"original paint")
+	r.shield=Run.SHIELD_TICKS-15
+	world.draw_race(r,2,0.)
+	check(world.hood.visible and not car.shell.visible,"bonnet stays in view")
+	r.opts.reduced=true
+	world.draw_race(r,0,0.)
+	check(car.shell.visible and car.lacquer.get_shader_parameter("protection")>0.,"reduced motion keeps car visible")
+	r.shield=0
+	r.world=9000
+	world.draw_race(r,0,0.)
+	check(car.shell.visible and car.lacquer.get_shader_parameter("protection")==0.,"shield expired")
+	check(car.lacquer.get_shader_parameter("night_fill")==0.,"no fill in daylight")
