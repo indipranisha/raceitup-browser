@@ -42,7 +42,6 @@ func setup(node):
 	world = main.world
 
 func open():
-	if main.web_assets.pending(main,["fleet"],open): return
 	tab = 0
 	lock_angle=0.0
 	night = false
@@ -113,8 +112,6 @@ func refresh():
 	main.screen("garage",cancel)
 	drag = false
 	comparing = false
-	preview()
-	main.showroom_sound(int(d.model))
 	ui.button("",29,29,68,63,cancel,NAVY,"back")
 	ui.panel(115,23,360,88,NAVY,19)
 	var slots = []
@@ -150,6 +147,19 @@ func refresh():
 		ui.button("Clear artwork",290,129,200,51,clear_art,RED,"",19)
 		ui.button("Saved art",506,129,178,51,art_library,BLUE,"",19)
 	ui.button("Done",767,604,466,68,save,GREEN,"",30)
+	if not main.web_assets.car_ready(d.model):
+		world.display_car(null)
+		world.showroom(true)
+		compare.disabled=true
+		status.text=""
+		if not await main.web_assets.car_progress(main,370): return
+		if not status.text: status.text="Drag to turn"
+	preview()
+	main.showroom_sound(int(d.model))
+	if not main.web_assets.car_ready(original.model):
+		compare.disabled=true
+		if not await main.web_assets.wait_in_menu("fleet",compare): return
+	compare.disabled=false
 
 func steering_preview():
 	lock_angle= -1.0 if lock_angle==0 else (1.0 if lock_angle<0 else 0.0)
@@ -168,12 +178,13 @@ func angle(i):
 	world.showroom(true,roof)
 
 func animate(delta):
-	if not get_viewport().gui_get_focus_owner() is LineEdit:
+	if world.car and not get_viewport().gui_get_focus_owner() is LineEdit:
 		if Input.is_key_pressed(KEY_Q): world.spin -= delta*2.2
 		if Input.is_key_pressed(KEY_E): world.spin += delta*2.2
 		world.car.rotation.y = world.spin
 
 func interact(e):
+	if not world.car: return false
 	if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT] and not get_viewport().gui_get_focus_owner() is LineEdit:
 		world.spin += 0.18 if e.keycode==KEY_RIGHT else -0.18
 		get_viewport().set_input_as_handled()

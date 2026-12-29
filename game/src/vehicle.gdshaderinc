@@ -4,7 +4,7 @@ uniform sampler2D details : hint_normal,filter_linear_mipmap;
 uniform sampler2D orm : filter_linear_mipmap;
 uniform sampler2D artwork : source_color,filter_linear,repeat_disable;
 uniform float protection=0.0;
-uniform float shield_fade=0.0;
+uniform float night_fill=0.0;
 uniform bool damaged=false;
 uniform vec4 dents[4];
 varying float panel_damage;
@@ -105,13 +105,6 @@ vec3 interior(float belt,out vec3 driver_light){
 	return cabin;
 }
 void fragment(){
-	// Screen-door transparency preserves opaque depth ordering and costs no
-	// additional render pass. Leave the wheels and safety lights visible.
-	if(shield_fade>0.0){
-		vec2 pixel=floor(FRAGCOORD.xy);
-		float threshold=fract(52.982 * fract(dot(pixel,vec2(.06711056,.00583715))));
-		if(threshold<.52*shield_fade) discard;
-	}
 	float x=abs(pos.x);
 	float z=pos.z;
 	float y=pos.y;
@@ -512,6 +505,11 @@ void fragment(){
 			emission+=mix(vec3(.005,.008,.014),vec3(.105,.149,.19),skyband)*(.19+.68*grazing);
 			rough=mix(rough,.104,.57);
 		}else if(coat>.35){
+			// Black paint still reflects the night sky, especially at the silhouette.
+			// Use the final panel colour so light decals and stripes stay unchanged.
+			float dark=1.-smoothstep(.09,.24,max(base.r,max(base.g,base.b)));
+			float sky_fill=smoothstep(-.2,.6,reflection.y);
+			emission+=vec3(.62,.78,1.)*night_fill*dark*coat*(.065+.065*sky_fill+.19*grazing);
 			// Rolled lips, lower body occlusion and a pressed shoulder.
 			if(model!=6 && side){
 				float arch=abs(tire-axle.z*1.116);
@@ -550,6 +548,5 @@ void fragment(){
 	AO=mix(pack.r,smoothstep(0.0,0.82,pack.r),coat);
 	// A warm pearlescent glint leaves the road and the windshield clear.
 	float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
-	EMISSION=emission+driver_light+vec3(.105,.076,.027)*protection*coat*(.28+.72*edge)
-		+vec3(.9,.52,.095)*shield_fade*(.29+.58*edge);
+	EMISSION=emission+driver_light+vec3(.9,.52,.095)*protection*coat*(.29+.58*edge);
 }

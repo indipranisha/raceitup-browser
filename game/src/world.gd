@@ -170,6 +170,10 @@ func lighting(time):
 	var warm = sin(light*PI)
 	var arc = (time-45)*TAU/600
 	sky.set_shader_parameter("phase",time)
+	if race:
+		car.lacquer.set_shader_parameter("night_fill",1.-light)
+		if car.model!=4:
+			hood.get_child(0).material_override.set_shader_parameter("night_fill",1.-light)
 	if race and map==6: candy.glazing.set_shader_parameter("daylight",light)
 	env.fog_light_color=Color("#536982").lerp(Color("#c2d6e8"),light).lerp(Color("#ffb182"),warm*0.6)
 	env.fog_density=((0.00145 if tour_view else 0.0024)+0.0012*warm) if race else 0.0002
@@ -209,6 +213,9 @@ func chequer(o,p,wide,tall):
 
 func display_car(d,selected=-1):
 	if is_instance_valid(car): car.free()
+	if d==null:
+		car=null
+		return
 	car = Car.new()
 	stage.add_child(car)
 	car.selected=selected
@@ -251,6 +258,12 @@ func garage(d):
 	showroom(false)
 
 func showroom(edit,roof=false):
+	if not car:
+		# Empty podium while the browser downloads the selected model.
+		cam.fov=32
+		cam.position=Vector3(0,2.18,8.25)
+		cam.look_at(Vector3(0,0.69,0))
+		return
 	var edit_dist = 9.5+maxf(0,car.length_z-2.1)*3.4
 	var offset = (1.94*edit_dist/9.5 if not roof else 1.58) if edit else 0.0
 	cam.fov = 32
@@ -401,12 +414,11 @@ func draw_race(r,view,dt):
 		for i in others.size():
 			var t=r.traffic[i]
 			var n=others[i]
-			n.visible=not t.get("hidden",false) and t.pos.distance_squared_to(spot)<38000
+			n.visible=not t.get("hidden",false) and not t.get("blink_off",false) and t.pos.distance_squared_to(spot)<38000
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
 			if r.entrant>=0:
 				n.lacquer.set_shader_parameter("protection",t.shield)
-				n.lacquer.set_shader_parameter("shield_fade",t.fade)
 			var point_now=t.before.lerp(t.pos,fraction)
 			n.position=Tour.point(point_now)+Vector3.UP*(.15+.009*(point_now.length()-Tour.R))
 			n.look_at(n.position+Tour.point(point_now+Tour.facing(t.orbit)*(1. if r.entrant>=0 else signf(t.v)))-Tour.point(point_now))
@@ -439,12 +451,11 @@ func draw_race(r,view,dt):
 			var t = r.traffic[i]
 			var n = others[i]
 			var offset=lerpf(t.get("old_d",t.d),t.d,fraction)
-			n.visible = not t.get("hidden",false) and offset<152. and offset> -behind
+			n.visible = not t.get("hidden",false) and not t.get("blink_off",false) and offset<152. and offset> -behind
 			if not n.visible: continue
 			if n.plate_number!=t.number: n.set_plate(t)
 			if r.entrant>=0:
 				n.lacquer.set_shader_parameter("protection",t.shield)
-				n.lacquer.set_shader_parameter("shield_fade",t.fade)
 			var lane_x=lerpf(t.get("old_x",t.x),t.x,fraction)
 			var slope=Handling.crossfall(last+offset,map)
 			n.position = road_at(last+offset)+Vector3(lane_x,.018+lane_x*slope,0)
@@ -478,18 +489,18 @@ func draw_race(r,view,dt):
 	car.roll(dz*(1.+physics.spin),r.steer)
 	if physics.sampled: car.suspension(physics,movement)
 	car.lights(r.lamps,r.braking,0,r.speed<0)
-	var exterior=view==0 or view==4
+	# Blink all exterior geometry together, leaving the road illumination alone.
+	var exterior=view in [0,4]
+	var show_car=exterior and not r.shield_blink_off()
 	for item in car.get_children():
-		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = exterior
-	car.afterburn(r.boost_power if exterior and not r.recovery else 0.,r.elapsed,r.opts.reduced)
-	var fade=r.shield_fade()
+		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = show_car
+	car.afterburn(r.boost_power if show_car and not r.recovery else 0.,r.elapsed,r.opts.reduced)
 	var protection=r.protection_strength()
 	if exterior or (view==2 and car.model!=4):
 		var paint=car.lacquer if exterior else hood.get_child(0).material_override
 		paint.set_shader_parameter("protection",protection)
-		paint.set_shader_parameter("shield_fade",fade)
 	elif view==2:
-		hood.get_child(0).material_override.emission_energy_multiplier=fade*.75
+		hood.get_child(0).material_override.emission_energy_multiplier=protection*.75
 	finish.visible = not r.roam and r.finish_m-last<175.0
 	if r.tour and r.entrant>=0:
 		finish.visible=absf(wrapf(last,-r.finish_m*.5,r.finish_m*.5))<175.

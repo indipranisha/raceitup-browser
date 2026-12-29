@@ -370,7 +370,10 @@ static func bonnet(parent,car):
 	if car.model==4:
 		# The short, steep van nose ends in a painted sill below the glass.
 		var color=car.lacquer.get_shader_parameter("paint")[11]
-		var metal=S.paint(Color(color.x,color.y,color.z),0.23,0.42)
+		var metal=S.paint(Color(color.x,color.y,color.z),0.23,0.42).duplicate()
+		metal.emission_enabled=true
+		metal.emission=Color("#ffac43")
+		metal.emission_energy_multiplier=0.
 		C.loft(hood,[[-0.405,1.05,-0.76,-0.19,0.17],[-0.317,1.04,-0.78,-0.19,0.17],
 			[-0.295,1.03,-0.73,-0.19,0.18],[-0.283,1.00,-0.56,-0.19,0.18]],metal)
 		C.loft(hood,[[-0.302,0.99,-0.57,-0.18,0.12],[-0.276,0.98,-0.555,-0.18,0.14],

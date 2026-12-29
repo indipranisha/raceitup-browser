@@ -218,7 +218,7 @@ func peripheral_sparks():
 # An independent shield and time bar stay visible even with no body in frame.
 func shield_indicator():
 	if not road or not road.shield: return
-	var pulse=road.shield_fade()
+	var pulse=road.protection_strength()
 	var gold=Color("#ffcb50").lerp(Color("#fff4be"),pulse)
 	draw_style_box(backing,Rect2(1064,111,190,61))
 	var at=Vector2(1094,139)

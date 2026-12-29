@@ -93,6 +93,7 @@ func _ready():
 	tier = profile.open_level()
 	suggest()
 	home()
+	web_assets.warm_fleet(self)
 	# Only the native boot logo floats over the desktop. Restore the normal
 	# game window as soon as the first scene is ready.
 	if get_window().transparent: get_window().transparent=false
@@ -133,31 +134,41 @@ func speak(t):
 	var voices = DisplayServer.tts_get_voices_for_language("en")
 	if voices: DisplayServer.tts_speak(t,voices[0],int(opts.speech),1.0,1.0,0,true)
 
-func showroom_sound(model):
-	if introduction or showroom_model!=model:
+func showroom_sound(model,arriving=false):
+	if arriving or showroom_model!=model:
 		showroom_model=model
-		if introduction:
+		if arriving:
 			sound.growl(model,preload("arrival.gd").TRAVEL_SECONDS)
 		else:
 			sound.growl(model)
 
+func home_preview(design,arriving):
+	if not world.car:
+		if not await web_assets.car_progress(self,640): return
+		world.display_car(design)
+		world.showroom(false)
+	if arriving and not opts.reduced:
+		arrival=preload("arrival.gd").new()
+		ui.add_child(arrival)
+		ui.move_child(arrival,0)
+		arrival.begin(world.car)
+	showroom_sound(int(design.model),arriving)
+	ui.panel(529,502,222,40,"#091b32ba",19)
+	ui.text("Drag to turn",529,502,222,40,19,WHITE,1,false)
+
 func home():
-	if data.cars[data.slot].model!=0 and web_assets.pending(self,["fleet"],home): return
 	field=null
 	if is_instance_valid(world.mirror): world.mirror.free()
 	run = null
 	random_session=false
 	screen("home")
 	world.spin = 2.29
-	world.garage(data.cars[data.slot])
+	var design=data.cars[data.slot]
+	world.garage(design if web_assets.car_ready(design.model) else null)
 	if introduction and data.player.is_empty():
 		players.choose(self)
 		return
-	if introduction and not opts.reduced:
-		arrival=preload("arrival.gd").new()
-		ui.add_child(arrival)
-		arrival.begin(world.car)
-	showroom_sound(int(data.cars[data.slot].model))
+	home_preview(design,introduction)
 	introduction=false
 	ui.title()
 	updates.button()
@@ -165,8 +176,6 @@ func home():
 	var driver=data.player if data.player else "Player"
 	var short_name=driver if driver.length()<=7 else driver.left(6)+"…"
 	ui.button(short_name,901,33,161,69,players.choose.bind(self),NAVY,"player",17).tooltip_text="Change player • "+driver
-	ui.panel(529,502,222,40,"#091b32ba",19)
-	ui.text("Drag to turn",529,502,222,40,19,WHITE,1,false)
 	ui.button("",34,33,75,69,toggle_sound,NAVY,"mute" if opts.mute else "sound").tooltip_text = "Sound"
 	ui.button("",1074,33,75,69,records,NAVY,"cup").tooltip_text = "Records and collection"
 	ui.button("",1168,33,75,69,settings,NAVY,"gear").tooltip_text = "Settings"
@@ -218,7 +227,6 @@ func drive_menu():
 	race_menu.drive(self)
 
 func maps():
-	if web_assets.pending(self,["tracks"],maps): return
 	random_session=false
 	screen("maps",drive_menu)
 	ui.heading("Pick your drive",drive_menu)
@@ -250,14 +258,19 @@ func maps():
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		ui.place(picture,x+7,y+7,148,84)
-		ui.panel(x+105,y+43,50,50,"#0b111de8",8)
-		Collection.image(ui,i,x+107,y+45,46)
+		map_badge(card,i,x,y)
 		var cleared=data.stamps.has(Run.stamp(tier,i))
 		var status="Cleared!" if cleared else ("Selected" if route==i else "")
 		ui.text(status,x,y+143,162,24,15,GOLD if cleared else WHITE)
 	ui.text(Run.LEVELS[tier]+"     /     "+("Endless drive" if mode else "1 lap   •   "+km(opts.length_m))+"     /     "+Run.MAPS[route],140,518,1000,48,23)
 	ui.focus_first = ui.button("Play",438,578,404,94,start,GREEN,"flag",43)
 	ui.button("Settings",941,592,225,65,settings,NAVY,"gear",21)
+
+func map_badge(card,i,x,y):
+	# Route photos ship at boot. Only the collectible badges need the tracks pack.
+	if not await web_assets.wait_in_menu("tracks",card): return
+	ui.panel(x+105,y+43,50,50,"#0b111de8",8)
+	Collection.image(ui,i,x+107,y+45,46)
 
 func choose_mode(v):
 	mode = v
@@ -465,7 +478,7 @@ func drive_pointer(id,pos,released):
 
 func _input(e):
 	if page=="closing": return
-	if page=="home":
+	if page=="home" and world.car:
 		if (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT) or e is InputEventScreenTouch:
 			var id=e.index if e is InputEventScreenTouch else 10000
 			if not e.pressed and rotating==id: rotating=-1

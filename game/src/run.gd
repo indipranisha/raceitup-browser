@@ -761,18 +761,18 @@ func resolve_contacts(dz):
 		stats.passes+=1
 		events.append("pass")
 
-func protection_strength():
-	if shield<=0: return 0.0
-	if opts.reduced: return .55
-	# Four fixed ticks per blink. The glint follows the same clock as the body.
-	return .5+.5*cos(TAU*15.0*shield/HZ)
+# Hide the exterior for 100 ms twice a second. Start and end fully visible.
+func shield_blink_off():
+	if shield<=0 or opts.reduced: return false
+	var phase=(SHIELD_TICKS-shield)%(HZ/2)
+	return phase>=12 and phase<18
 
-# Two ticks per phase keep the blink visible on either 30 fps frame
-# alignment. Only vary part of the paint coverage, never flash the scene.
-func shield_fade():
+# The HUD and bonnet pulse while the exterior blinks. Reduced motion uses
+# a steady highlight in every view.
+func protection_strength():
 	if shield<=0: return 0.
 	if opts.reduced: return .35
-	return .64 if (SHIELD_TICKS-shield)%4<2 else .08
+	return .64 if shield_blink_off() else 0.
 
 func progress_m():
 	return path if roam else clampf(nose() if entrant>=0 else distance,0.0,finish_m)

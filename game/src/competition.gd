@@ -159,7 +159,7 @@ func snapshot():
 			t.dents=r.chassis.dents
 			t.damaged=r.health<100
 		t.shield=r.protection_strength()
-		t.fade=r.shield_fade()
+		t.blink_off=r.shield_blink_off()
 		t.lane=brains[i].lane
 		t.to=brains[i].indicate()
 		t.turn=15+(r.elapsed-brains[i].signal_tick)%30 if t.to!=t.lane else 0

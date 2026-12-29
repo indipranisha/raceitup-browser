@@ -52,6 +52,10 @@ func drive(g):
 	card(ui,"Random Free Roam","shuffle","route7",448,418,384,246,g.random_roam)
 	card(ui,"World Tour","globe","ring",848,418,384,246,g.world_tour)
 
+# Always offer 90, 120 and 150 km/h. Solo Race unlocks the higher levels.
+func highest_tier(g):
+	return maxi(2,g.profile.open_level())
+
 func open(g):
 	var last=g.data.get("competition",{}).get("last",{})
 	g.mode=false
@@ -61,7 +65,7 @@ func open(g):
 	length_m=int(last.get("length",g.opts.length_m))
 	day=int(last.get("day",0))
 	g.route=int(last.get("route",0))
-	g.tier=mini(g.profile.open_level(),int(last.get("tier",g.profile.open_level())))
+	g.tier=mini(highest_tier(g),int(last.get("tier",g.profile.open_level())))
 	seed_value=randi()
 	clock=g.data.clock
 	setup(g)
@@ -81,9 +85,9 @@ func difficulty(i,g):
 	setup(g)
 
 func change_car(i,g):
-	if g.web_assets.pending(g,["fleet"],change_car.bind(i,g)): return
 	slot=i
-	g.showroom_sound(int(g.data.cars[i].model))
+	var model=int(g.data.cars[i].model)
+	if g.web_assets.car_ready(model): g.showroom_sound(model)
 	setup(g)
 
 func setup(g):
@@ -113,7 +117,7 @@ func setup(g):
 		garage.append(label)
 	ui.select("Your car",garage,slot,70,433,280,change_car.bind(g))
 	var levels=[]
-	for i in range(g.profile.open_level()+1): levels.append("L%d    /    %d km/h"%[i+1,Run.CAPS[i]])
+	for i in range(highest_tier(g)+1): levels.append("L%d    /    %d km/h"%[i+1,Run.CAPS[i]])
 	ui.select("Speed level",levels,g.tier,372,433,292,func(i): g.tier=i; setup(g))
 	var tour=g.route==5
 	var lengths=Run.LENGTHS.map(func(m): return "%d km"%(m/1000))

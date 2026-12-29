@@ -25,8 +25,9 @@ func configure(preset,adapter):
 	ceiling = 1 if software else 3
 	tier = mini(ceiling,2 if modest else 3) if automatic else int(preset)
 	if OS.has_feature("web"):
-		ceiling=2
-		tier=mini(tier,ceiling)
+		# Auto must keep the lower software-renderer limit after recovery.
+		ceiling=mini(ceiling,2)
+		tier=mini(tier,2)
 	reset_sample()
 
 func reset_sample():
