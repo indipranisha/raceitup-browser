@@ -1,9 +1,16 @@
 // Run the exported WebAssembly game headlessly with controlled pack timing.
-// Usage after a web build: node tests/web_menus.cjs [export directory]
+// Usage after a web build: node tests/web_menus.cjs [export directory] [web_menus|computer_speed]
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(process.argv[2] || 'dist/run', file));
+const suite = process.argv[3] || 'web_menus';
+// The upgrade runner invokes each phase in a new in-memory filesystem.
+const phase = process.argv[4];
+const upgrade = suite === 'web_upgrade' && ['seed', 'race', 'reload'].includes(phase);
+if (!upgrade && !['web_menus', 'computer_speed'].includes(suite)) throw new Error('Unknown suite');
+const speedTest = suite === 'computer_speed';
+const expected = upgrade ? 'UPGRADE PASS ' + phase : speedTest ? 'Computer speed failures=0' : 'WEB MENU TEST failures=0';
 const noop = () => {};
 const events = {addEventListener: noop, removeEventListener: noop};
 const canvas = {...events, id: 'canvas', style: {}, focus: noop};
@@ -15,6 +22,7 @@ const web = {
   location: {href: 'http://localhost/'}, document: {...events, getElementById: () => canvas},
   raceitupAssets: {fleet: 0.3, tracks: 0.2, retry(name) { this[name] = 0; }},
 };
+if (speedTest || upgrade) web.raceitupAssets.fleet = web.raceitupAssets.tracks = 1;
 web.window = web.self = web;
 
 async function test() {
@@ -24,7 +32,7 @@ async function test() {
     wasmBinary: read('index.wasm'), noInitialRun: true, locateFile: file => file,
     print(line) {
       console.log(line);
-      if (line === 'WEB MENU TEST failures=0') passed = true;
+      if (line === expected) passed = true;
     },
     printErr(line) {
       if (/ERROR:|^FAIL /.test(line)) errors = true;
@@ -37,7 +45,11 @@ async function test() {
   for (const name of ['index', 'fleet', 'tracks']) {
     engine.copyToFS('/' + name + '.pck', read(name + '.pck'));
   }
-  engine.copyToFS('/test.gd', fs.readFileSync(path.join(__dirname, 'web_menus.gd')));
+  engine.copyToFS('/test.gd', fs.readFileSync(path.join(__dirname, suite + '.gd')));
+  if (upgrade) {
+    engine.copyToFS('/phase', Buffer.from(phase));
+    if (phase !== 'seed') engine.copyToFS('/previous.json', fs.readFileSync(0));
+  }
   engine.callMain(['--headless', '--script', '/test.gd', '--main-pack', 'index.pck']);
 }
 

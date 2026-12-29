@@ -202,6 +202,9 @@ func show_shuffle():
 	ui.add_child(shuffle)
 	shuffle.chosen.connect(begin_random,CONNECT_ONE_SHOT)
 	shuffle.build(ui,data.cars,world.env,opts.reduced,sound,randi())
+	var speed_label="Car speed   %d km/h"%opts.random_speed
+	if opts.limit<opts.random_speed: speed_label+="    •    Limited to %d km/h"%opts.limit
+	ui.text(speed_label,140,644,1000,44,22,"#a6c7e9")
 	ui.focus_first=ui.button("",37,36,72,66,home,NAVY,"back")
 
 func begin_random(slot,view,place,clock_tick):
@@ -304,7 +307,8 @@ func start():
 		active_slot=data.slot
 		drive_view=int(opts.view)
 		initial_clock=data.clock
-	run=Run.new(opts,tier,route,mode,initial_clock,randi(),int(data.cars[active_slot].model))
+	var drive_tier=Run.CAPS.find(int(opts.random_speed)) if random_session else tier
+	run=Run.new(opts,drive_tier,route,mode,initial_clock,randi(),int(data.cars[active_slot].model))
 	launch()
 
 func launch():
@@ -827,18 +831,21 @@ func settings():
 		var b = ui.button(labels[i]+("     ON" if opts[key] else "     OFF"),83+(i%2)*373,143+floori(i/2.0)*85,353,63,toggle.bind(key),GREEN if opts[key] else "#335079","",20)
 		b.disabled = run!=null and i<4
 	ui.select("Race distance",Run.LENGTHS.map(func(m): return km(m)),Run.LENGTHS.find(int(opts.length_m)),847,133,335,func(i): opts.length_m=Run.LENGTHS[i]).disabled = run!=null
-	ui.select("Maximum speed",Run.LIMITS.map(func(v): return "Full speed" if v==Run.FULL_SPEED else str(v)+" km/h"),Run.LIMITS.find(int(opts.limit)),847,223,335,func(i): opts.limit=Run.LIMITS[i]).disabled=run!=null
+	ui.select("Maximum speed",Run.LIMITS.map(func(v): return "Full speed" if v==Run.FULL_SPEED else str(v)+" km/h"),Run.LIMITS.find(int(opts.limit)),847,218,335,func(i): opts.limit=Run.LIMITS[i]).disabled=run!=null
+	ui.select("Random Free Roam speed",Run.RANDOM_SPEEDS.map(func(v): return str(v)+" km/h"),Run.RANDOM_SPEEDS.find(int(opts.random_speed)),847,303,335,func(i): opts.random_speed=Run.RANDOM_SPEEDS[i]).disabled=run!=null
 	for j in 2:
 		var id = ["sound","music"][j]
-		ui.text(["Sound effects","Music"][j],847,323+72*j,320,28,20,WHITE,0)
+		var x=847+j*180
+		ui.text(["Sound effects","Music"][j],x,394,155,28,18,WHITE,0)
 		var slider = HSlider.new()
 		slider.value = opts[id]
 		slider.value_changed.connect(func(v): opts[id]=v)
-		ui.place(slider,847,350+j*72,335,34)
+		ui.place(slider,x,422,155,34)
 	ui.button("Posters",85,488,214,46,open_posters,TEAL,"",19).disabled=run!=null
 	ui.text(Sound.SONGS[sound.track][0],310,489,258,46,17,"#aceeff")
 	ui.button("About",584,488,210,46,about,BLUE,"",20)
-	ui.button("Auto slow    "+("ON" if opts.slow or tier<2 else "OFF"),439,555,355,70,toggle.bind("slow"),GREEN if opts.slow or tier<2 else BLUE,"",21).disabled=run!=null or tier<2
+	var auto_slow_required=(run.level if run else tier)<2
+	ui.button("Auto slow    "+("ON" if opts.slow or auto_slow_required else "OFF"),439,555,355,70,toggle.bind("slow"),GREEN if opts.slow or auto_slow_required else BLUE,"",21).disabled=run!=null or auto_slow_required
 	ui.button("Skip track",841,476,338,56,func(): sound.skip(); settings(),BLUE)
 	ui.button("Graphics & voice",85,555,338,70,graphics,BLUE,"gear",21)
 	ui.text("Auto slow is always on in Levels 1 and 2.",436,626,360,28,15)

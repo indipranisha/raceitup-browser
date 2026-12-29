@@ -1,7 +1,7 @@
 extends RefCounted
 const Car = preload("car.gd")
 const Run = preload("run.gd")
-const DEFAULTS = {"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
+const DEFAULTS = {"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"random_speed":Run.RANDOM_SPEEDS[0],"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
 var data = {"course_count":Run.COURSES.size(),"speed_revision":4,"version":1,"options":DEFAULTS.duplicate(),"cars":[],"slot":0,"clock":0,"stamps":[],"records":{},"queue":[]}
 const Paths=preload("install_paths.gd")
 var file:String
@@ -149,7 +149,7 @@ func valid(v):
 			if not index_ok(id,5) or v.posters.count(id)!=1: return false
 	for d in v.cars:
 		if not valid_car(d): return false
-	var allowed={"length_m":Run.LENGTHS,"limit":Run.LIMITS+[158,200]}
+	var allowed={"length_m":Run.LENGTHS,"limit":Run.LIMITS+[158,200],"random_speed":Run.RANDOM_SPEEDS}
 	for key in DEFAULTS:
 		var val=v.options.get(key,DEFAULTS[key])
 		if DEFAULTS[key] is bool:
