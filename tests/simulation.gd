@@ -543,15 +543,32 @@ func test_players():
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(path+suffix)
 
 func test_transmission():
+	for tier in Run.CAPS.size():
+		for limit in Run.LIMITS:
+			var drive=Run.new(Profile.DEFAULTS,tier,0,true,0,30)
+			drive.opts.limit=limit
+			drive.traffic.clear()
+			drive.start=0
+			var cap=minf(limit,Run.CAPS[tier])
+			var label="tier %d limit %d"%[tier,limit]
+			ticks(drive,600)
+			check(drive.speed==cap and drive.gear==6 and drive.rpm<4000,"settled in sixth "+label)
+			check(drive.events.count("upshift")==5,"five upshifts "+label)
+			var settled=drive.rpm
+			ticks(drive,120,true,false,0,false,true)
+			check(drive.speed==minf(limit,cap+Run.BOOST_KMH) and drive.gear==6,"boost speed "+label)
+			if limit>cap: check(drive.rpm>settled and drive.rpm<6500,"boost RPM "+label)
+			ticks(drive,120)
+			check(absf(drive.rpm-settled)<1 and not drive.events.has("downshift"),"stable boost release "+label)
 	var r=test_run()
 	check(r.gear_label()=="N","neutral before start")
 	var gears=[]
-	for tick in 270:
+	for tick in 480:
 		ticks(r,1)
 		if r.gear not in gears: gears.append(r.gear)
 		check(r.rpm>=850 and r.rpm<8000,"rpm range")
 	check(gears==[1,2,3,4,5,6] and r.events.count("engage")==1 and r.events.count("upshift")==5,"all six gears")
-	ticks(r,120,true,false,0,true)
+	ticks(r,210,true,false,0,true)
 	check(r.events.count("hard_stop")==1 and r.events.count("downshift")==5 and r.gear_label()=="N","one hard brake through downshifts")
 	ticks(r,20,false,true)
 	check(r.gear_label()=="R","reverse indicator")

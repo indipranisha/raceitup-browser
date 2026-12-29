@@ -54,7 +54,7 @@ func exercise():
 		for g in [-1,1,2,3,4,5,6]:
 			r.gear=g
 			r.rpm=3600.
-			r.speed=-12 if g<0 else Run.SHIFT_KMH[g-1]*.65
+			r.speed=-12 if g<0 else r.speed_cap()*(.08+.16*(g-1))
 			r.throttle=g>0
 			r.shift_ticks=0
 			sound.drive(r)
@@ -70,6 +70,22 @@ func exercise():
 				r.throttle=false
 				sound.drive(r)
 				check(sound.load_motor.volume_db<open,"coasting")
+		# Check the actual pitch change at the First Drive upshift, including
+		# the small speed drop that should leave sixth engaged.
+		r=Run.new(opts,0,0,true,0,42,model)
+		r.start=0
+		r.throttle=true
+		r.speed=71.
+		for i in 40: r.transmission()
+		sound.drive(r)
+		var fifth_pitch=sound.engine.pitch_scale
+		check(r.gear==5,"fifth before 72 km/h")
+		for speed in [72.,71.,90.]:
+			r.speed=speed
+			for i in 40: r.transmission()
+			sound.drive(r)
+			check(r.gear==6 and sound.engine.pitch_scale<fifth_pitch,"lower pitch in sixth at %d km/h"%speed)
+		check(absf(r.rpm-3000.)<1.,"First Drive cruising RPM")
 		r.recovery=10
 		sound.drive(r)
 		check(voices.all(func(v): return v.volume_db<=-80),"repair")

@@ -4,6 +4,10 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## Next release
+
+- [Automatic gearbox and engine pitch](docs/Release-next.md) will adapt to the selected speed limit so the engine settles into sixth before reaching top speed.
+
 ## 0.10.1 · Road rendering, mirrors and touch controls
 
 - The game now reuses the shape of each road section while you drive through it, cutting repeated work on hills and bends.
@@ -56,6 +60,8 @@ Choose **Drive → Solo Race → Car World → Play** for the tyre arch, pit gar
 ### Engine sounds
 
 Each of the nine cars has its own synthesized engine sound, including separate profiles for the Renault Scala and Creta II. Listen for a short rev when the car rolls in, when you switch models in **My car**, and during the countdown. Random Free Roam plays it when the final car is revealed. The exhaust follows RPM, the intake responds to the throttle, and the gearbox changes tone in reverse and across all six forward gears. Lift off to hear the intake settle. Lower **Music** in Settings to hear the shifts more clearly.
+
+The automatic gearbox uses the lower of the level’s top speed and your **Maximum speed** setting. It shifts into sixth at 80% of that speed. With a 90 km/h cap, you’ll hear the last upshift at 72 km/h and settle at 3,000 RPM at 90 km/h. Nitrox raises the revs in sixth without changing the shift points.
 
 ### Collectibles
 

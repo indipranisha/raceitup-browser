@@ -84,7 +84,8 @@ var boost_power=0.0
 var base = 0.0
 var speed = 0.0
 # One transmission for engine sound, shift cues and both instrument clusters.
-const SHIFT_KMH=[19.,36.,54.,76.,98.,FULL_SPEED]
+# Fractions of the normal speed cap. Nitrox extends sixth gear.
+const UPSHIFT=[.16,.32,.48,.64,.80]
 var gear=0
 var rpm=850.0
 var shift_ticks=0
@@ -319,24 +320,33 @@ func slow_to(kmh):
 func gear_label():
 	return "R" if gear<0 else ("N" if gear==0 else str(gear))
 
+func speed_cap():
+	return minf(CAPS[level],opts.limit)
+
 func transmission():
 	var previous=gear
 	var v=absf(speed)
+	var cap=speed_cap()
 	if shift_ticks>0: shift_ticks-=1
 	if stripe_ticks>0: stripe_ticks-=1
 	if v<.1: gear=0
 	elif speed<0: gear=-1
 	else:
 		gear=maxi(1,gear)
-		while gear<6 and v>=SHIFT_KMH[gear-1]: gear+=1
-		# Separate shift points prevent chatter on the speed boundary.
-		while gear>1 and v<SHIFT_KMH[gear-2]-4.: gear-=1
+		while gear<6 and v>=cap*UPSHIFT[gear-1]: gear+=1
+		# Keep the downshift gap smaller than a gear even at the 35 km/h limit.
+		var gap=minf(4.,cap*.04)
+		while gear>1 and v<cap*UPSHIFT[gear-2]-gap: gear-=1
 	if gear!=previous and gear!=0:
 		events.append("engage" if previous<=0 or gear<0 else ("upshift" if gear>previous else "downshift"))
 		shift_ticks=10
 	var target=850.
-	if gear>0:
-		target+=v/SHIFT_KMH[gear-1]*(5200. if gear<6 else 6240.)
+	if gear==6:
+		# 3000 RPM at 90 km/h, 3900 at 210. Boost keeps the same ratio.
+		var cruise_rpm=3000.+7.5*(cap-CAPS[0])
+		target+=(cruise_rpm-target)*v/cap
+	elif gear>0:
+		target+=4150.*v/(cap*UPSHIFT[gear-1])
 	elif gear<0: target+=v*240.
 	rpm=lerpf(rpm,target,.29)
 
@@ -406,7 +416,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		return
 	world = (world+1)%36000
 	if opts.auto_lights and world in [2700,20700]: lamps = world==20700
-	var cap = minf(CAPS[level],opts.limit)
+	var cap = speed_cap()
 	throttle=forward
 	var was_braking=braking
 	if forward: cruising = opts.cruise

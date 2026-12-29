@@ -106,7 +106,7 @@ func exercise():
 				for plume in world.car.exhaust:
 					check(plume.visible==(view in [0,4]),"exhaust only in chase")
 				if view==1:
-					check(world.cockpit.grips.size()==2 and world.cockpit.gear.text=="4" and world.cockpit.display.text=="72","driver and console")
+					check(world.cockpit.grips.size()==2 and world.cockpit.gear.text=="3" and world.cockpit.display.text=="72","driver and console")
 					for pointer in world.cockpit.needles:
 						var screen=world.cam.unproject_position(pointer.global_position)/root.get_visible_rect().size
 						check(screen.y>.5 and screen.y<.76 and screen.x>.15 and screen.x<.43,"visible dial centre")
