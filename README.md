@@ -12,6 +12,8 @@ You and three computer drivers line up side by side, one car per lane. A 6.4-sec
 
 ## Race Against Computer
 
+**Speed level** offers 90, 120 and 150 km/h from your first race. Unlock Levels 4 and 5 in Solo Race to add 180 and 210 km/h. All four cars use the same speed level.
+
 Choose **Drive → Race Against Computer** to race three CPU drivers on any map. Pick Low, Medium or High, choose your car and select **Start Race**. On World Tour, follow the outer ring through ten gates. The other seven courses offer 1, 2, 3 or 5 km.
 
 **Rematch** keeps the same grid. **New Race** reshuffles it. Check **Race records** in setup for your best results. Solo Race and Free Roam keep their own progress.
@@ -61,7 +63,7 @@ Audio uses Godot's browser backend. Saves and uploaded pictures stay in this bro
 
 From Home, open **Settings → Posters** to see which designs are on the road. The six optional designs have individual switches. Uploaded pictures join the rotation automatically and use their own ten slots. These choices stay in the current browser profile.
 
-After a repair, the body finish blinks 15 times per second during the five-second shield. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
+After a repair, the car blinks twice per second in Chase and Far Chase during the five-second shield. The headlights keep illuminating the road. Turn on **Settings → Reduced motion** for a steady glow. The shield countdown appears in every camera view.
 
 ## Build
 
@@ -91,8 +93,10 @@ The GitHub Actions browser workflow produces a downloadable `raceitup-browser-ru
 
 Use a current hardware-accelerated browser with WebAssembly and WebGL 2. Start with Low graphics on ordinary laptops and phones. Landscape orientation gives touch controls more room. The 30 fps at 720p performance target and 400–800 MB memory estimate require validation on physical low-end devices. Desktop Chromium and mobile viewport emulation do not establish physical phone performance or Safari compatibility.
 
-The first launch downloads the engine and `index.pck` (about 16 MB combined with gzip in 0.9.7). The browser fetches `fleet.pck` and `tracks.pck` in the background as the menu initializes. All three packs are required for a complete deployment. A saved car other than the default hatchback needs the fleet pack before Home can show it. Opening a feature early displays progress and waits for the relevant content before starting any simulation.
+The first launch downloads the engine and `index.pck` (about 16 MB combined with gzip in 0.9.7). The browser fetches `fleet.pck` and `tracks.pck` in the background as the menu initializes. All three packs are required for a complete deployment.
 
-The build uses the Godot 4.4 PCK format. It preserves the original resource bytes, checks every entry and puts the pack hashes into the generated page for cache reuse. After changing assets or export settings, run `python3 tests/web_packs.py` after the web build. Check a fresh profile, a saved car, garage changes, map selection and a race with network throttling.
+You can change settings, customize your car and choose race options while cars load. The hatchback is available immediately. Other car previews and map badges appear when their downloads finish. If a car download fails, select **Retry car download** to keep editing. Starting a drive still waits for the required assets, and Random Free Roam needs the cars for its shuffle.
+
+The build uses the Godot 4.4 PCK format. It preserves the original resource bytes, checks every entry and puts the pack hashes into the generated page for cache reuse. After the web build, run `python3 tests/web_packs.py` to verify the packs and `node tests/web_menus.cjs` to test delayed downloads and retries in the headless web engine. Check a fresh profile, a saved car, garage changes, map selection and a race with network throttling.
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.
