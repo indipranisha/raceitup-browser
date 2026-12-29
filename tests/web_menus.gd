@@ -46,7 +46,14 @@ func test():
 	check(game.page=="home" and not game.world.car,"saved car on Home")
 	game.settings()
 	check(game.page=="settings","settings during download")
-	game.home()
+	for child in game.ui.get_children():
+		if child is OptionButton and child.is_visible_in_tree() and child.get_item_text(0)=="90 km/h":
+			check(child.item_count==3 and child.get_item_text(1)=="120 km/h" and child.get_item_text(2)=="150 km/h","three random speeds")
+			child.select(2)
+			child.item_selected.emit(2)
+			break
+	game.settings_back()
+	check(game.Profile.new(game.profile.file).data.options.random_speed==150,"random speed saved while loading")
 	game.drive_menu()
 	game.choose_mode(true)
 	game.pick_level(2)
@@ -103,6 +110,10 @@ func test():
 		game.random_roam()
 		check(game.page=="shuffle" and game.shuffle.previews.size()==9,"all random car previews")
 		RenderingServer.frame_post_draw.emit()
+		game.shuffle.elapsed=game.shuffle.END
+		game.shuffle.animate()
+		if await wait_for_page("race"):
+			check(game.run.random_drive and game.run.level==2,"shuffle launches with saved speed")
 		game.home()
 		game.drive_menu()
 		game.race_menu.open(game)

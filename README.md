@@ -4,6 +4,13 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.9.9 · Speed choices and night driving
+
+- **Settings → Random Free Roam speed** saves your choice of 90, 120 or 150 km/h. The shuffle shows your selection and any lower global limit. Regular Free Roam keeps its own level.
+- **Race Against Computer** offers all three starting speeds immediately. Solo Race unlocks 180 and 210 km/h at Levels 4 and 5.
+- Dark paint catches more light at night. During respawn protection the whole car blinks twice per second in Chase and Far Chase while the road stays lit. Reduced motion keeps the car visible throughout.
+- Choose settings, edit a car or set up a race while the browser downloads cars and tracks. A failed car download can be retried from the menu.
+
 ## New in 0.9.8 · Four-car races
 
 You and three computer drivers line up side by side, one car per lane. A 6.4-second montage shows those four cars arriving on your chosen map before every countdown, including restarts and rematches. Select **Skip** or press **Space**, **Enter** or **Esc** to go straight to the countdown. Reduced motion uses a short, steady shot. Four-car races have their own records. The [0.9.7 benchmark](docs/Computer-Race-Calibration.md) applies to the previous five-car format.
@@ -100,3 +107,16 @@ You can change settings, customize your car and choose race options while cars l
 The build uses the Godot 4.4 PCK format. It preserves the original resource bytes, checks every entry and puts the pack hashes into the generated page for cache reuse. After the web build, run `python3 tests/web_packs.py` to verify the packs and `node tests/web_menus.cjs` to test delayed downloads and retries in the headless web engine. Check a fresh profile, a saved car, garage changes, map selection and a race with network throttling.
 
 The inherited desktop documentation is preserved in [docs/DESKTOP-README.md](docs/DESKTOP-README.md). Its installer and native audio instructions apply to the original desktop edition.
+
+### Check upgrades from 0.9.8 to 0.9.9
+
+Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or later. Replace the first path with the folder containing the old `index.pck`.
+
+```sh
+node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
+node tests/web_cache.cjs /path/to/0.9.8/run dist/run
+```
+
+The first test creates two drivers in the old game, transfers the save to a fresh 0.9.9 engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.
+
+These tests use the headless game and simulated browser storage. Before release, check the rendered game, IndexedDB persistence and service worker registration in a browser over HTTPS or localhost.

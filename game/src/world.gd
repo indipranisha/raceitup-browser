@@ -172,6 +172,7 @@ func lighting(time):
 	sky.set_shader_parameter("phase",time)
 	if race:
 		car.lacquer.set_shader_parameter("night_fill",1.-light)
+		for other in others: other.lacquer.set_shader_parameter("night_fill",1.-light)
 		if car.model!=4:
 			hood.get_child(0).material_override.set_shader_parameter("night_fill",1.-light)
 	if race and map==6: candy.glazing.set_shader_parameter("daylight",light)

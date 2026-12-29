@@ -38,6 +38,7 @@ const BOOST_RISE = 1.5
 const BOOST_FALL = 1.2
 const TRAFFIC_KMH = [49,63,77,91,105]
 const CAPS = [90,120,150,180,210]
+const RANDOM_SPEEDS = [CAPS[0],CAPS[1],CAPS[2]]
 const BOOST_KMH = 60.0
 const ACCEL_KMH_S = [24,26,28,30,32]
 const FULL_SPEED = 300 # Dial range and unrestricted setting, above the 270 km/h peak.
