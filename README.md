@@ -7,7 +7,7 @@
 ## Next release
 
 - [Automatic gearbox and engine pitch](docs/Release-next.md) will adapt to the selected speed limit so the engine settles into sixth before reaching top speed.
-- All nine cars have a deeper exhaust note, less gearbox whine and a quieter intake at cruising speed.
+- Each of the nine cars uses a different [real engine recording](game/assets/Engine-Recordings.txt). RPM controls pitch and the engine quiets down at cruising speed.
 
 ## 0.10.1 · Road rendering, mirrors and touch controls
 
@@ -60,7 +60,7 @@ Choose **Drive → Solo Race → Car World → Play** for the tyre arch, pit gar
 
 ### Engine sounds
 
-Each of the nine cars has its own synthesized engine sound, including separate profiles for the Renault Scala and Creta II. Listen for a short rev when the car rolls in, when you switch models in **My car**, and during the countdown. Random Free Roam plays it when the final car is revealed. The exhaust follows RPM, the intake responds to the throttle, and the gearbox changes tone in reverse and across all six forward gears. Lift off to hear the intake settle. Lower **Music** in Settings to hear the shifts more clearly.
+Listen for a short rev when a car rolls in, when you switch models in **My car**, and during the countdown. Each model has a different [CC0 field recording](game/assets/Engine-Recordings.txt). The GT uses an AC Cobra 427 and the Formula car uses a Red Bull Renault V8. The Scala uses a Renault 19 recording and the Creta II uses a diesel car recording of unspecified make. Engine pitch follows RPM. Acceleration brings out more mechanical detail, which fades when you lift off or reach the speed limit. Lower **Music** in Settings to hear the shifts more clearly.
 
 The automatic gearbox uses the lower of the level’s top speed and your **Maximum speed** setting. It shifts into sixth at 80% of that speed. With a 90 km/h cap, you’ll hear the last upshift at 72 km/h and settle at 3,000 RPM at 90 km/h. Nitrox raises the revs in sixth without changing the shift points.
 

@@ -61,10 +61,15 @@ files = read_pack((run / "index.pck").read_bytes())
 for script in (root / "game/src").glob("*.gd"):
     for asset in re.findall(r'preload\("res://(assets/[^"]+)"\)', script.read_text()):
         check(asset, "index")
-for path in ("vehicles/blue-hatchback-car.res", "coachwork/wheel0.glb", "engines/hatch_exhaust.wav",
+check("assets/Engine-Recordings.txt", "index")
+engines = sorted((root / "game/assets/engines").glob("*.wav"))
+assert len(engines) == 27
+for wav in engines:
+    check("assets/engines/" + wav.name, "index" if wav.name.startswith("hatch_") else "fleet")
+for path in ("vehicles/blue-hatchback-car.res", "coachwork/wheel0.glb",
              "rivals.jpg", "ring.jpg", "collectibles/cup.png"):
     check("assets/" + path, "index")
-for path in ("vehicles/creta.res", "engines/scala_intake.wav", "coachwork/wheel4.glb"):
+for path in ("vehicles/creta.res", "coachwork/wheel4.glb"):
     check("assets/" + path, "fleet")
 for path in ("collectibles/shell.png", "world/site0.glb", "driving/candy.wav", "roadside/rock_07.res"):
     check("assets/" + path, "tracks")

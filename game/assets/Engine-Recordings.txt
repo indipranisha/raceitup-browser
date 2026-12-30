@@ -1,0 +1,79 @@
+RaceItUp engine recordings
+==========================
+
+All nine source recordings below carry the CC0 1.0 Universal dedication.
+The authors allow editing and redistribution in desktop and browser games,
+including commercial releases. No attribution is required. Credits follow
+so editors can trace each sound to the person who recorded it.
+
+https://creativecommons.org/publicdomain/zero/1.0/
+https://bigsoundbank.com/licenses.html
+
+Each garage model uses its own recording. The named vehicles below identify
+the sound sources. Some are substitutes for the cars shown on screen.
+No manufacturer or racing team endorsement is implied.
+
+Garage order and source excerpts
+--------------------------------
+
+Hatchback (hatch) — Peugeot 107, 1.0 L petrol
+Joseph SARDIN, Small gasoline engine, BigSoundBank 0966
+https://bigsoundbank.com/small-gasoline-engine-s0966.html
+14.00–17.00 seconds
+
+SUV (suv) — Ford Courier
+Joseph SARDIN, Ford Courier Engine, BigSoundBank 0896
+https://bigsoundbank.com/ford-courier-engine-s0896.html
+3.20–6.50 seconds
+
+Truck (truck) — Iveco Daily 3.0 40C14 HPI diesel
+Joseph SARDIN, Truck engine, big accelerations, BigSoundBank 1147
+https://bigsoundbank.com/truck-engine-big-accelerations-s1147.html
+18.00–20.96 seconds, plus 9.50–11.10 seconds under load
+
+Sedan (sedan) — car accelerating, make and model unspecified
+DenisChardonnet, Car Engine #2, BigSoundBank 0291
+https://bigsoundbank.com/car-engine-2-s0291.html
+0.55–1.55 seconds, plus 2.80–3.85 seconds under load
+
+Minivan (van) — Kia Carnival, 2.9 L diesel
+Joseph SARDIN, Big diesel engine, BigSoundBank 0967
+https://bigsoundbank.com/big-diesel-engine-s0967.html
+15.00–19.00 seconds
+
+Race car GT (gt) — AC Cobra 427
+Joseph SARDIN, AC Cobra Engine, BigSoundBank 0534
+https://bigsoundbank.com/ac-cobra-engine-s0534.html
+13.65–16.80 seconds
+
+Formula 1 (formula) — 2012 Red Bull Renault V8, Sydney Motorsport Park
+Ears68, F-1raceCar-IdleAndRaceStartDemo.wav, Freesound 181187
+https://freesound.org/people/Ears68/sounds/181187/
+7.90–10.10 seconds of the public MP3 preview (181187_2214631-lq.mp3)
+
+Renault Scala (scala) — Renault 19 C2J petrol donor
+lovretta, Renault 19 underhood acceleration, Freesound 141240
+https://freesound.org/people/lovretta/sounds/141240/
+0.45–2.95 seconds of the individual excerpt 3-141240-A-44.wav
+
+Creta II (creta) — diesel car donor, make and model unspecified
+fastson, Diesel-drive.wav, Freesound 243783
+https://freesound.org/people/fastson/sounds/243783/
+0.33–4.65 seconds of the individual excerpt 5-243783-A-44.wav
+
+The two Freesound excerpts above were obtained via Karol J. Piczak's ESC-50
+audio directory. Both original authors identify their sounds as CC0. The
+individual clip entries 3-141240-A and 5-243783-A also specify CC0 here
+https://github.com/karolpiczak/ESC-50/blob/master/LICENSE
+The separate CC BY-NC terms cover the dataset as a whole. RaceItUp uses
+only these individual CC0 sound excerpts and distributes no dataset.
+
+Editing
+-------
+
+The source trims are mono 24 kHz PCM in art/engines, outside the game export.
+SHA256SUMS identifies those files. scripts/render_engines.py retimes the
+recordings, crossfades the loop points, equalizes and levels the results.
+The three WAV suffixes in assets/engines identify the main engine sound
+(exhaust), engine load (intake) and mechanical detail (mesh). Each is an
+edit of the listed recording. These are mixer roles, not separate mics.

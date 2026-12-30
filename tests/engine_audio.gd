@@ -51,6 +51,12 @@ func exercise():
 			seen[id]=true
 		check(sound.gearbox.volume_db<=-80 and sound.engine.volume_db> -80,"idle")
 		var idle=sound.engine.pitch_scale
+		check(idle>=.42 and idle<.65,"recorded idle rate")
+		for rpm in [2400.,5000.,7000.]:
+			r.rpm=rpm
+			sound.drive(r)
+			check(sound.engine.pitch_scale>idle and sound.engine.pitch_scale<2.4,"bounded rev range")
+			if rpm==2400.: check(is_equal_approx(sound.engine.pitch_scale,1.),"recorded reference rate")
 		var ratios=[]
 		for g in [-1,1,2,3,4,5,6]:
 			r.gear=g
@@ -92,10 +98,12 @@ func exercise():
 			check(r.gear==6 and sound.engine.pitch_scale<fifth_pitch,"lower pitch in sixth at %d km/h"%speed)
 		check(absf(r.rpm-3000.)<1.,"First Drive cruising RPM")
 		var steady=sound.load_motor.volume_db
+		var steady_detail=sound.gearbox.volume_db
 		var steady_pitch=sound.engine.pitch_scale
 		r.traffic.clear()
 		for i in 100: r.step(true,false,0.,false,true)
 		sound.drive(r)
+		check(sound.gearbox.volume_db>steady_detail,"mechanical detail returns under boost")
 		check(sound.load_motor.volume_db>steady+5. and sound.engine.pitch_scale>steady_pitch,"Nitrox restores load")
 		for i in 120: r.step(true,false,0.,false,false)
 		sound.drive(r)
