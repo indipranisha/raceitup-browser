@@ -60,6 +60,7 @@ func exercise():
 		var ratios=[]
 		for g in [-1,1,2,3,4,5,6]:
 			r.gear=g
+			r.elapsed+=8
 			r.rpm=3600.
 			r.speed=-12 if g<0 else r.speed_cap()*(.08+.16*(g-1))
 			r.throttle=g>0
@@ -78,8 +79,22 @@ func exercise():
 			if g>0:
 				r.shift_ticks=0
 				r.throttle=false
+				r.elapsed+=1
 				sound.drive(r)
-				check(sound.load_motor.volume_db<open,"coasting")
+				var easing=sound.load_motor.volume_db
+				check(easing<open and easing>open-3.,"gradual lift")
+				sound.drive(r)
+				check(is_equal_approx(sound.load_motor.volume_db,easing),"same tick holds gain")
+				r.elapsed+=7
+				sound.drive(r)
+				check(sound.load_motor.volume_db<easing and sound.throttle_mix==0.,"coasting")
+				r.throttle=true
+				r.elapsed+=2
+				sound.drive(r)
+				check(sound.throttle_mix>0. and sound.throttle_mix<1.,"gradual acceleration")
+				r.elapsed+=3
+				sound.drive(r)
+				check(is_equal_approx(sound.load_motor.volume_db,open),"full load restored")
 		# Check the actual pitch change at the First Drive upshift, including
 		# the small speed drop that should leave sixth engaged.
 		r=Run.new(opts,0,0,true,0,42,model)

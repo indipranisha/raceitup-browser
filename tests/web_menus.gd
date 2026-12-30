@@ -137,7 +137,10 @@ func test():
 		game.start_computer()
 		if await wait_for_page("grid_intro"):
 			check(game.field.cars.size()==4 and game.run.model==8 and game.field.ticks==0,"four-car lineup")
-			game.end_intro()
-			check(game.page=="race" and game.run.start>0,"skip to countdown")
+			game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			check(game.page=="pause" and game.run.start>0 and not game.grid_intro,"interrupted arrival pauses before countdown")
+			game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+			game.resume()
+			check(game.page=="race" and game.run.start>0,"resume to countdown")
 	print("WEB MENU TEST failures=",failures)
 	quit(failures)

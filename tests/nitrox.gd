@@ -30,6 +30,16 @@ func exercise():
 	root.add_child(game)
 	game.smoke=true
 	game.start()
+	if OS.has_feature("web"):
+		# The browser builds scenery over multiple frames before accepting input.
+		for frame in 160:
+			if game.page=="race": break
+			await process_frame
+			RenderingServer.frame_post_draw.emit()
+		if game.page!="race":
+			printerr("FAIL browser drive did not start")
+			quit(1)
+			return
 	var r=game.run
 	r.start=0
 	key(KEY_W,true)

@@ -21,6 +21,7 @@ var studio_lights=[]
 var motion = 0.0
 var bank = 0.0
 var dent_revision=-1
+var exterior_visible=null
 var pitch = 0.0
 var turn = 0.0
 var routes
@@ -160,6 +161,7 @@ func reset():
 	pitch=0.0
 	bank=0.0
 	dent_revision=-1
+	exterior_visible=null
 	zoom=0.0
 	turn=0.0
 	quality.reset_sample()
@@ -297,21 +299,39 @@ static func section_id(index:int,route:int)->int:
 	var bits=(hash(Vector2i(lap,route)) & 6) | (lap & 1)
 	return slot ^ 4 if bits & (1 << (slot/8)) else slot
 
+func add_section(slot:int,front:bool):
+	var a=point(slot*20.-10.)
+	var b=point(slot*20.+10.)
+	var shape=Transform3D(Basis(Vector3.RIGHT,Vector3.UP,(a-b)/20.),(a+b)*.5)
+	var piece=track[section_id(slot,map)]
+	if boards.has(piece):
+		ads.set_art(boards[piece],map+ads.road_slot(slot),posmod(slot,4)==3)
+	if front:
+		sections.push_front(piece)
+		section_shapes.push_front(shape)
+	else:
+		sections.append(piece)
+		section_shapes.append(shape)
+
 func load_sections(index):
 	if index==track_index: return
+	# Reuse the overlapping 22 sections without hiding and showing their
+	# scenery subtrees. A jump or a new drive still builds the full window.
+	if not sections.is_empty() and index==track_index+1:
+		sections.pop_front().visible=false
+		section_shapes.pop_front()
+		add_section(index+AHEAD,false)
+	elif not sections.is_empty() and index==track_index-1:
+		sections.pop_back().visible=false
+		section_shapes.pop_back()
+		add_section(index-BEHIND,true)
+	else:
+		for node in sections: node.visible=false
+		sections.clear()
+		section_shapes.clear()
+		for slot in range(index-BEHIND,index+AHEAD+1):
+			add_section(slot,false)
 	track_index=index
-	for node in sections: node.visible=false
-	sections.clear()
-	section_shapes.clear()
-	var a=point((index-BEHIND)*20.-10.)
-	for slot in range(index-BEHIND,index+AHEAD+1):
-		var b=point(slot*20.+10.)
-		section_shapes.append(Transform3D(Basis(Vector3.RIGHT,Vector3.UP,(a-b)/20.),(a+b)*.5))
-		a=b
-		var piece=track[section_id(slot,map)]
-		sections.append(piece)
-		if boards.has(piece):
-			ads.set_art(boards[piece],map+ads.road_slot(slot),posmod(slot,4)==3)
 
 func street_light(o,side):
 	S.cyl(o,Vector3(side*8.7,0.35,3),0.16,0.74,"#646e79")
@@ -499,8 +519,10 @@ func draw_race(r,view,dt):
 	# Blink all exterior geometry together, leaving the road illumination alone.
 	var exterior=view in [0,4]
 	var show_car=exterior and not r.shield_blink_off()
-	for item in car.get_children():
-		if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = show_car
+	if show_car!=exterior_visible:
+		exterior_visible=show_car
+		for item in car.get_children():
+			if item is Node3D and item not in car.beams and item not in car.exhaust: item.visible = show_car
 	car.afterburn(r.boost_power if show_car and not r.recovery else 0.,r.elapsed,r.opts.reduced)
 	var protection=r.protection_strength()
 	if exterior or (view==2 and car.model!=4):
@@ -540,7 +562,6 @@ func draw_race(r,view,dt):
 	hood.visible=view==2
 	if view==2: hood.rotation.x=pitch*0.72
 	if view==1:
-		cockpit.scale=Vector3.ONE
 		var factor=tan(deg_to_rad(cam.fov*0.5))/tan(deg_to_rad(34.0))
 		cockpit.scale=Vector3(factor,factor,1.0)
 		cockpit.drive(r,dt)

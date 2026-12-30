@@ -22,6 +22,29 @@ func verify_road():
 			if active.size()>World.BEHIND+World.AHEAD: active.pop_front()
 		check(World.section_id(0,route)!=World.section_id(World.BLOCKS,route),"identical lap")
 
+func verify_window():
+	var w=World.new()
+	# No rendering here. Parent the four nodes normally attached in _ready.
+	for child in [w.cam,w.blur,w.sun,w.ads]: w.add_child(child)
+	for i in World.BLOCKS:
+		var piece=Node3D.new()
+		piece.visible=false
+		w.add_child(piece)
+		w.track.append(piece)
+	for index in [26,27,28,29,28,27,-2,-1,0,1,0,-1,-2,2500,2499]:
+		w.load_sections(index)
+		check(w.sections.size()==World.BEHIND+World.AHEAD+1,"full window")
+		for j in w.sections.size():
+			var slot=index+j-World.BEHIND
+			var piece=w.sections[j]
+			check(piece==w.track[World.section_id(slot,w.map)],"correct piece")
+			var shape=w.section_shapes[j]
+			check((shape*Vector3(0,0,10)).is_equal_approx(w.point(slot*20.-10.)),"road start")
+			check((shape*Vector3(0,0,-10)).is_equal_approx(w.point(slot*20.+10.)),"road end")
+			piece.visible=true
+		for piece in w.track: check(piece.visible==(piece in w.sections),"retire stale scenery")
+	w.free()
+
 func verify_saves():
 	var path="user://interrupt-"+str(Time.get_ticks_usec())+".json"
 	var p=Profile.new(path)
@@ -83,6 +106,7 @@ func verify_traffic(tier,route,seed_id):
 
 func _initialize():
 	verify_road()
+	verify_window()
 	verify_saves()
 	for tier in 5:
 		for route in Run.COURSES:

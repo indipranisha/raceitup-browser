@@ -20,7 +20,7 @@ func configure(preset,adapter):
 	device = adapter
 	automatic = preset==0
 	var name = device.to_lower()
-	var software = name.is_empty() or "llvmpipe" in name or "swiftshader" in name or "basic render" in name
+	var software = name.is_empty() or "llvmpipe" in name or "swiftshader" in name or "basic render" in name or "software renderer" in name or "softpipe" in name
 	var modest = "intel" in name or "vega" in name or "radeon graphics" in name
 	ceiling = 1 if software else 3
 	tier = mini(ceiling,2 if modest else 3) if automatic else int(preset)
