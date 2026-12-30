@@ -4,10 +4,13 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-## Next release
+## 0.10.2 · Recorded engines and automatic shifts
 
-- [Automatic gearbox and engine pitch](docs/Release-next.md) will adapt to the selected speed limit so the engine settles into sixth before reaching top speed.
-- Each of the nine cars uses a different [real engine recording](game/assets/Engine-Recordings.txt). RPM controls pitch and the engine quiets down at cruising speed.
+- All nine cars have distinct recorded engines. The GT uses an AC Cobra 427 and the Formula car uses a Red Bull Renault V8. The Scala uses a Renault 19 recording and the Creta II uses a diesel donor.
+- Engine pitch follows RPM over a narrower range. Mechanical sounds ease off at the speed limit and return as Nitrox builds.
+- The automatic gearbox now adapts to your speed limit. With a 90 km/h cap, it shifts into sixth at 72 km/h and settles at 3,000 RPM at 90 km/h.
+
+[Engine sources and credits](game/assets/Engine-Recordings.txt) · [Release notes](docs/Release-0.10.2.md)
 
 ## 0.10.1 · Road rendering, mirrors and touch controls
 
@@ -136,8 +139,8 @@ Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or 
 ```sh
 PREVIOUS=0.9.8 node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
 PREVIOUS=0.9.9 node tests/web_upgrade.cjs /path/to/0.9.9/run dist/run
-PREVIOUS=0.10.0 node tests/web_upgrade.cjs /path/to/0.10.0/run dist/run
-node tests/web_cache.cjs /path/to/0.10.0/run dist/run
+PREVIOUS=0.10.1 node tests/web_upgrade.cjs /path/to/0.10.1/run dist/run
+node tests/web_cache.cjs /path/to/0.10.1/run dist/run
 ```
 
 The first test creates two drivers in the old game, transfers the save to the candidate engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.
