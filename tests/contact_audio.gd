@@ -46,12 +46,16 @@ func exercise():
 	var count=mixer.get_child_count()
 	mixer.drive(r)
 	check(mixer.get_child_count()==count,"no repeated pass effect")
+	# Leave headroom above the -80 dB floor to measure the fade itself.
+	opts.sound=100
 	car.d=-40.
 	mixer.drive(r)
 	var nearby=mixer.rivals[0].volume_db
-	car.d=-52.
+	car.d=-48.
 	mixer.drive(r)
-	check(mixer.rivals[0].volume_db<nearby-12.,"distant rival fades")
+	var distant=mixer.rivals[0].volume_db
+	check(distant<nearby-12. and distant> -80.,"distant rival fades before cutoff")
+	opts.sound=24
 	car.d=-55.
 	mixer.drive(r)
 	check(mixer.rivals[0].volume_db<=-80,"out of range")
