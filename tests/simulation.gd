@@ -75,6 +75,9 @@ func test_scaling():
 	check(q.tier==max_tier-1,"sustained slow frames reduce quality by one tier")
 	for i in 200: q.sample(1.0/25)
 	check(q.tier==1,"fallback to Low")
+	for adapter in ["Apple Software Renderer","softpipe"]:
+		q.configure(0,adapter)
+		check(q.tier==1 and q.ceiling==1,"conservative software preset")
 	q.configure(0,"llvmpipe")
 	check(q.tier==1 and q.ceiling==1,"software adapter")
 	for i in 220: q.sample(1./25.)

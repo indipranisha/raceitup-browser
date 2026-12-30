@@ -51,6 +51,8 @@ const GROWL_PEAK=[2900.,2600.,2350.,2800.,2500.,3500.,3850.,3050.,2700.]
 const GROWL_RISE=[.26,.34,.39,.29,.33,.21,.18,.25,.31]
 var growl_length=0.
 var growl_age=0.
+var throttle_mix=0.
+var last_drive_tick=-1
 var vehicle=0
 var load_motor
 var gearbox
@@ -370,6 +372,8 @@ func select_motor(model):
 	change_motor(gearbox,"mesh")
 
 func silence_motor():
+	last_drive_tick=-1
+	throttle_mix=0.
 	growl_length=0.
 	engine.volume_db=-80
 	load_motor.volume_db=-80
@@ -420,13 +424,21 @@ func mix_motor(r,db):
 	var revs=clampf((r.rpm-850.)/6100.,0.,1.)
 	var clutch=sin(PI*r.shift_ticks/10.)
 	var driving=(r.throttle or r.gear<0) and not r.braking
-	# Fade the load layer at the governor and restore it as Nitrox builds.
+	# Follow pedal changes over several physics ticks, independently of
+	# display refresh. A new drive or a resume starts at its current load.
+	var target=1. if driving else 0.
+	if last_drive_tick<0 or r.elapsed<last_drive_tick:
+		throttle_mix=target
+	else:
+		var ticks=maxi(0,r.elapsed-last_drive_tick)
+		throttle_mix=move_toward(throttle_mix,target,ticks/(5. if driving else 8.))
+	last_drive_tick=r.elapsed
 	var cruise=smoothstep(.86,1.,r.base/r.speed_cap())*(1.-r.boost_power)
 	set_revs(r.rpm)
 	gearbox.pitch_scale=engine.pitch_scale*MESH_RATIO[slot]
-	engine.volume_db=db-19.+5.*revs-2.5*clutch-(2.5*cruise if driving else 3.)
-	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-7.*clutch-(8.*cruise if driving else 14.) if r.gear else -80.
-	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-(4.*cruise if driving else 5.) if r.gear else -80.
+	engine.volume_db=db-19.+5.*revs-2.5*clutch-lerpf(3.,2.5*cruise,throttle_mix)
+	load_motor.volume_db=db+INTAKE_DB[slot]+2.*revs-7.*clutch-lerpf(14.,8.*cruise,throttle_mix) if r.gear else -80.
+	gearbox.volume_db=db+MESH_DB[slot]-10.*clutch-lerpf(5.,4.*cruise,throttle_mix) if r.gear else -80.
 
 var rivals=[]
 var previous_gaps=[]
@@ -441,8 +453,9 @@ func mix_rivals(r,db):
 		for t in r.traffic: rivals.append(play("engine_"+MOTORS[t.model]+"_exhaust",1.,-80))
 	for i in rivals.size():
 		var voice=rivals[i]
-		voice.volume_db=-80
-		if not racing: continue
+		if not racing or i>=r.traffic.size():
+			voice.volume_db=-80
+			continue
 		var t=r.traffic[i]
 		var lateral=absf(t.x-r.x)
 		var distance=Vector2(t.d,lateral).length()
@@ -450,17 +463,22 @@ func mix_rivals(r,db):
 		var old=previous_gaps[i] if i<previous_gaps.size() else t.d
 		if i>=previous_gaps.size(): previous_gaps.append(t.d)
 		previous_gaps[i]=t.d if not t.hidden else 0.
-		if t.hidden or distance>55.: continue
+		if t.hidden or distance>=55.:
+			voice.volume_db=-80
+			continue
 		if old*t.d<0. and absf(old-t.d)<12. and lateral<6. and absf(speed)>5.:
 			play("wake",clampf(.87+absf(speed)*.009,.9,1.32),-17.-lateral)
 		var clip=sample("engine_"+MOTORS[t.model]+"_exhaust")
 		if voice.stream!=clip:
+			voice.volume_db=-80
 			voice.stream=clip
 			voice.play()
 		# Project velocity onto the listener axis for a smooth Doppler shift.
-		var closing=clampf(speed*t.d/maxf(distance,1.),-46.,46.)
-		voice.pitch_scale=recorded_pitch(t.model,t.rpm)*343./(343.-closing)
-		voice.volume_db=db+TRIM_DB[t.model]-29.-distance*.65
+		# Spread the pitch transition over a car length at close passes.
+		var closing_speed=clampf(speed*t.d/maxf(distance,4.),-34.,34.)
+		voice.pitch_scale=recorded_pitch(t.model,t.rpm)*343./(343.-closing_speed)
+		var fade=18.*smoothstep(40.,55.,distance)
+		voice.volume_db=maxf(-80.,db+TRIM_DB[t.model]-31.-distance*.65-fade)
 
 func drive(r):
 	if closing: return
@@ -469,7 +487,7 @@ func drive(r):
 	mix_rivals(r,db)
 	road_noise.volume_db = db-44.+14.*smoothstep(0.,180.,absf(r.speed)) if r and absf(r.speed)>1. else -80.
 	brake_noise.volume_db=db-24+linear_to_db(clampf(absf(r.speed)/40.,.04,1.)) if r and r.braking else -80
-	rush.volume_db = db-18+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
+	rush.volume_db = db-21+linear_to_db(maxf(.001,r.boost_power)) if r and r.boost_power>0 else -80
 	if not r:
 		ambience.volume_db=-80
 		outgoing.volume_db=-80

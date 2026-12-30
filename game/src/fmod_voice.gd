@@ -9,10 +9,12 @@ var muted=false
 var end=0
 var pitch_scale=1.0:
 	set(value):
+		if pitch_scale==value: return
 		pitch_scale=value
 		if playing: channel.set_pitch(value)
 var volume_db=-80.0:
 	set(value):
+		if volume_db==value: return
 		volume_db=value
 		apply_gain()
 var playing:bool:

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#102c50">
 <title>Play RaceItUp</title>
@@ -97,7 +99,6 @@ a { color: #b8e9ff }
   #loading ~ #rotate { display: none }
 }
 </style>
-<script defer crossorigin="anonymous" referrerpolicy="no-referrer" integrity="sha384-y6XDsUvc8h4ObGxEyJJ3S7f+Mw5gX070bQz28eIibOtpJ2PRbw2nCPn77N5DnxFf" src="https://prateekdubey.in/pulse.php?client=1"></script>
 </head>
 <body>
 <div id="stage">
@@ -109,7 +110,7 @@ a { color: #b8e9ff }
     <p class="intro">Customize your car and explore. Use WASD or arrow keys, or the on-screen controls.</p>
     <button id="start">Play</button>
     <progress id="progress" aria-label="Loading game" hidden></progress>
-    <p id="message" role="status">Progress stays in this browser.</p>
+    <p id="message" role="status">Progress and pictures stay in this browser. Clearing site data removes them.</p>
     <a href="https://raceitup.prateekdubey.in/">Back to RaceItUp</a>
   </div>
 </section>
@@ -182,23 +183,38 @@ async function readPack(name, progress, cache, signal) {
   const url = gameFile(name + '.pck');
   const response = await fetch(url, {cache, signal});
   if (!response.ok) throw new Error(name + ' HTTP ' + response.status);
-  const reader = response.body.getReader();
-  const data = new Uint8Array(bytes);
-  let pos = 0;
-  for (;;) {
-    const {value, done} = await reader.read();
-    if (done) break;
-    data.set(value, pos);
-    pos += value.length;
-    progress(pos);
+  // Some WebViews expose only arrayBuffer(). Both paths check size and hash.
+  let data;
+  if (typeof response.body?.getReader === 'function') {
+    data = await streamPack(response.body.getReader(), bytes, progress);
+  } else {
+    data = new Uint8Array(await response.arrayBuffer());
+    progress(data.byteLength);
   }
-  if (pos !== bytes) throw new Error('Incomplete ' + name);
+  if (data.byteLength !== bytes) throw new Error('Incomplete ' + name);
   if (window.crypto?.subtle) {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
     const actual = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('');
     if (actual !== hash) throw new Error('Mismatched ' + name);
   }
   return data;
+}
+
+async function streamPack(reader, bytes, progress) {
+  const data = new Uint8Array(bytes);
+  let pos = 0;
+  for (;;) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    if (value.byteLength > bytes - pos) {
+      await reader.cancel();
+      throw new Error('Oversized game download');
+    }
+    data.set(value, pos);
+    pos += value.length;
+    progress(pos);
+  }
+  return data.subarray(0, pos);
 }
 
 async function loadExtra(name, cache) {
@@ -230,7 +246,9 @@ start.addEventListener('click', async () => {
     config.onProgress = current => {engineBytes = current; update();};
     if (!await loader) throw new Error('Engine script unavailable');
     engine = new Engine(config);
-    const core = download('index', bytes => {packBytes = bytes; update();});
+    // A stale or truncated response must not trap Reload in a cache loop.
+    const onCore = bytes => {packBytes = bytes; update();};
+    const core = download('index', onCore).catch(() => download('index', onCore, 'reload'));
     await Promise.all([
       engine.init(config.executable),
       core.then(data => engine.preloadFile(data, 'index.pck'))
@@ -260,6 +278,8 @@ window.raceitupKeyboard = {
     input.setAttribute('aria-label', placeholder);
     input.maxLength = limit;
     input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocorrect', 'off');
     input.enterKeyHint = 'done';
     const viewport = window.visualViewport;
     function position() {
@@ -284,12 +304,14 @@ window.raceitupKeyboard = {
     };
     document.body.append(input);
     position();
-    const observer = new ResizeObserver(position);
-    observer.observe(canvas);
+    const observer = window.ResizeObserver ? new ResizeObserver(position) : null;
+    observer?.observe(canvas);
+    window.addEventListener('resize', position);
     viewport?.addEventListener('resize', position);
     viewport?.addEventListener('scroll', position);
     return { remove() {
-      observer.disconnect();
+      observer?.disconnect();
+      window.removeEventListener('resize', position);
       viewport?.removeEventListener('resize', position);
       viewport?.removeEventListener('scroll', position);
       input.remove();
@@ -302,12 +324,17 @@ window.raceitupUpload={
  open(callback,maxMB){
   const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';
   let done=false;
-  const finish=(name)=>{if(done)return;done=true;callback(name);input.remove();};
+  this.clear();
+  const finish=(name)=>{
+   if(done)return;
+   done=true;
+   try {callback(name);} finally {this.clear();input.remove();}
+  };
   input.addEventListener('cancel',()=>finish(''),{once:true});
   input.addEventListener('change',async()=>{
    const file=input.files[0];if(!file){finish('');return;}
    if(file.size>maxMB*1024*1024||!(/\.(png|jpe?g|webp)$/i).test(file.name)){alert('Choose a PNG, JPG or WebP under '+maxMB+' MB.');finish('');return;}
-   try{this.bytes=new Uint8Array(await file.arrayBuffer());finish(file.name);}catch(error){alert('This picture could not be read.');finish('');}
+   try{this.bytes=new Uint8Array(await file.arrayBuffer());finish("picture."+file.name.split(".").pop().toLowerCase());}catch(error){alert('This picture could not be read.');finish('');}
   },{once:true});
   input.hidden=true;document.body.append(input);input.click();
  }

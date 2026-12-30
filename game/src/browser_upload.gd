@@ -19,10 +19,11 @@ func selected(args):
 	var bytes=JavaScriptBridge.eval("window.raceitupUpload.bytes",true)
 	var path="user://upload."+name.get_extension().to_lower()
 	var file=FileAccess.open(path,FileAccess.WRITE)
-	if file and bytes is PackedByteArray:
-		file.store_buffer(bytes)
-		file.close()
-		receiver.call(path)
-		DirAccess.remove_absolute(path)
 	bridge.clear()
+	if file:
+		if bytes is PackedByteArray: file.store_buffer(bytes)
+		var ok=bytes is PackedByteArray and file.get_error()==OK
+		file.close()
+		if ok and receiver.is_valid(): receiver.call(path)
+		DirAccess.remove_absolute(path)
 	queue_free()

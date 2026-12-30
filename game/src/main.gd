@@ -20,6 +20,7 @@ var introduction=true
 var arrival
 var showroom_model=-1
 var rotating=-1
+var backgrounded=false
 var keyboard_drive=false
 var world = World.new()
 var ui = UI.new()
@@ -330,9 +331,15 @@ func launch():
 		ui.panel(360,426,560,14,NAVY,7)
 		var bar=ui.panel(360,426,1,14,"#41e4bb",7)
 		await RenderingServer.frame_post_draw
+		if page!="loading": return
 		await world.driving(data.cars[active_slot],run,vp,func(progress): bar.size.x=560*progress)
 	else:
 		world.driving(data.cars[active_slot],run,vp)
+	if page=="closing": return
+	if backgrounded:
+		make_hud()
+		pause()
+		return
 	if field:
 		screen("grid_intro",end_intro)
 		sound.paused=false
@@ -497,6 +504,7 @@ func _input(e):
 		keyboard_drive=false
 	if page=="garage" and garage.interact(e): return
 	if page=="race" and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		if e is InputEventScreenDrag and not fingers.has(e.index): return
 		drive_pointer(e.index,e.position,e is InputEventScreenTouch and (e.canceled or not e.pressed))
 		return
 	# A touch can also generate a mouse click. A second pointer would keep
@@ -561,8 +569,12 @@ func _input(e):
 		KEY_ENTER: skip_repair()
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: rotating=-1
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not smoke:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		backgrounded=false
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and not smoke and not backgrounded:
+		backgrounded=true
+		rotating=-1
+		if page=="grid_intro": end_intro()
 		if profile: profile.save()
 		if page=="race": pause()
 		elif page=="shuffle": home()

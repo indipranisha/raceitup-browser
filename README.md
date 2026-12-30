@@ -4,6 +4,16 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.10.3 · Smoother drives and interruption recovery
+
+- Driving across a road section now updates only the incoming piece of road. Auto graphics starts on Low when it detects the Apple software renderer.
+- An interruption during the starting lineup pauses the race before the countdown. After resuming, press a control again to steer or accelerate.
+- All nine recorded engines respond more smoothly to the accelerator. Passing cars fade into the distance and the Nitrox rush is quieter.
+- An interrupted startup download gets a fresh retry. The loader supports browsers without streaming pack readers, and name entry works without ResizeObserver.
+- The game page no longer loads external metrics. Profiles and pictures stay in browser storage. The picture picker passes only the file type and contents to the game.
+
+[Release notes](docs/Release-0.10.3.md)
+
 ## 0.10.2 · Recorded engines and automatic shifts
 
 - All nine cars have distinct recorded engines. The GT uses an AC Cobra 427 and the Formula car uses a Red Bull Renault V8. The Scala uses a Renault 19 recording and the Creta II uses a diesel donor.
@@ -140,7 +150,11 @@ Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or 
 PREVIOUS=0.9.8 node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
 PREVIOUS=0.9.9 node tests/web_upgrade.cjs /path/to/0.9.9/run dist/run
 PREVIOUS=0.10.1 node tests/web_upgrade.cjs /path/to/0.10.1/run dist/run
-node tests/web_cache.cjs /path/to/0.10.1/run dist/run
+PREVIOUS=0.10.2 node tests/web_upgrade.cjs /path/to/0.10.2/run dist/run
+node tests/web_cache.cjs /path/to/0.10.2/run dist/run
+node tests/web_loader.cjs
+node tests/web_menus.cjs dist/run nitrox
+node tests/web_menus.cjs dist/run touch_controls
 ```
 
 The first test creates two drivers in the old game, transfers the save to the candidate engine, completes a four-car race and reloads the result in another engine. It uses disposable profiles in memory. The second runs the exported cache worker against both sets of files and simulates an interrupted download. It reports uncompressed asset sizes.

@@ -46,6 +46,20 @@ func exercise():
 	var count=mixer.get_child_count()
 	mixer.drive(r)
 	check(mixer.get_child_count()==count,"no repeated pass effect")
+	car.d=-40.
+	mixer.drive(r)
+	var nearby=mixer.rivals[0].volume_db
+	car.d=-52.
+	mixer.drive(r)
+	check(mixer.rivals[0].volume_db<nearby-12.,"distant rival fades")
+	car.d=-55.
+	mixer.drive(r)
+	check(mixer.rivals[0].volume_db<=-80,"out of range")
+	car.d=-.2
+	car.x=r.x
+	car.v=-55.
+	mixer.drive(r)
+	check(absf(mixer.rivals[0].pitch_scale-1.)<.02,"smooth close pass")
 	mixer.paused=true
 	mixer.drive(r)
 	check(mixer.rivals.all(func(v): return v.volume_db<=-80),"paused field")

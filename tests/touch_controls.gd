@@ -26,6 +26,16 @@ func exercise():
 	game.mode=true
 	game.tier=4
 	game.start()
+	if OS.has_feature("web"):
+		# The browser builds scenery over multiple frames before accepting input.
+		for frame in 160:
+			if game.page=="race": break
+			await process_frame
+			RenderingServer.frame_post_draw.emit()
+		if game.page!="race":
+			printerr("FAIL browser drive did not start")
+			quit(1)
+			return
 	var r=game.run
 	r.start=0
 	game.keys[KEY_SHIFT]=true
@@ -83,6 +93,19 @@ func exercise():
 	game.resume()
 	step()
 	check(not r.throttle and not r.boost,"pause clears the accelerator")
+	drag.position=game.pads.boost.get_global_rect().get_center()
+	game._input(drag)
+	step()
+	check(not r.throttle and not r.boost,"old drag after resume ignored")
+	game.smoke_press(0,"forward",true)
+	game.smoke=false
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(game.page=="pause" and game.fingers.is_empty(),"background clears controls")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	game.resume()
+	step()
+	check(not r.throttle,"fresh press required after interruption")
 	game.page="closing"
 	game.sound.shutdown()
 	await game.sound.drain()
