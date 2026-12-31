@@ -1,0 +1,18 @@
+name: Check browser release baseline
+on:
+  push:
+    branches: ['verify/0.10.5-baseline']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify prior browser release and candidate version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v0.10.4
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/release/0.10.5 --jq .sha)" = 946abf1cad850adf4d14c9a7d8d1e216ad55d482
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases --jq '[.[] | select(.tag_name=="v0.10.5")]|length')" = 0
