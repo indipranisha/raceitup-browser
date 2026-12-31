@@ -4,6 +4,16 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.10.4 · Save recovery and stability
+
+- When a profile is damaged, RaceItUp rebuilds it from the last valid backup and keeps both the backup and damaged file. If repair fails, the recovered profile opens read-only.
+- Older profiles with a missing unlock level can resume. Migration also checks interrupted saves.
+- Rotating a phone while holding a driving control pauses the race. Returning from a hidden tab requires a fresh press after Resume.
+- Browser storage warnings now cover asynchronous save failures. Keep the tab open if a save fails, free device space and try saving again. Use one tab per game.
+- Backgrounding an unchanged profile keeps the previous backup. Name entry picks up keyboard suggestions that arrive as the field loses focus.
+
+[Release notes](docs/Release-0.10.4.md)
+
 ## 0.10.3 · Smoother drives and interruption recovery
 
 - Driving across a road section now updates only the incoming piece of road. Auto graphics starts on Low when it detects the Apple software renderer.
@@ -150,8 +160,8 @@ Keep a copy of the 0.9.8 browser export and run these checks with Node.js 22 or 
 PREVIOUS=0.9.8 node tests/web_upgrade.cjs /path/to/0.9.8/run dist/run
 PREVIOUS=0.9.9 node tests/web_upgrade.cjs /path/to/0.9.9/run dist/run
 PREVIOUS=0.10.1 node tests/web_upgrade.cjs /path/to/0.10.1/run dist/run
-PREVIOUS=0.10.2 node tests/web_upgrade.cjs /path/to/0.10.2/run dist/run
-node tests/web_cache.cjs /path/to/0.10.2/run dist/run
+PREVIOUS=0.10.3 node tests/web_upgrade.cjs /path/to/0.10.3/run dist/run
+node tests/web_cache.cjs /path/to/0.10.3/run dist/run
 node tests/web_loader.cjs
 node tests/web_menus.cjs dist/run nitrox
 node tests/web_menus.cjs dist/run touch_controls

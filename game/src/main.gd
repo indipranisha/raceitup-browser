@@ -58,6 +58,8 @@ var hud = {}
 
 var hint_time = 0
 var garage
+var web_lifecycle
+var lifecycle_callback
 var web_assets=preload("web_assets.gd").new()
 var smoke = false
 var record_index = 0
@@ -94,6 +96,11 @@ func _ready():
 	tier = profile.open_level()
 	suggest()
 	home()
+	if OS.has_feature("web"):
+		var bridge=JavaScriptBridge.get_interface("raceitupLifecycle")
+		if bridge:
+			lifecycle_callback=JavaScriptBridge.create_callback(browser_event)
+			web_lifecycle=bridge.watchPage(lifecycle_callback)
 	web_assets.warm_fleet(self)
 	# Only the native boot logo floats over the desktop. Restore the normal
 	# game window as soon as the first scene is ready.
@@ -568,6 +575,22 @@ func _input(e):
 		KEY_M: toggle_mirror()
 		KEY_ENTER: skip_repair()
 
+func _exit_tree():
+	if web_lifecycle: web_lifecycle.remove()
+	web_lifecycle=null
+	lifecycle_callback=null
+
+func browser_event(args):
+	if page=="closing": return
+	match args[0]:
+		"hidden": _notification(NOTIFICATION_APPLICATION_PAUSED)
+		"visible": _notification(NOTIFICATION_APPLICATION_RESUMED)
+		"rotate":
+			# CSS can move a held control without a matching touchend.
+			rotating=-1
+			if page=="race" and (not fingers.is_empty() or not blocked_touch.is_empty()):
+				pause()
+
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
 		backgrounded=false
@@ -575,7 +598,7 @@ func _notification(what):
 		backgrounded=true
 		rotating=-1
 		if page=="grid_intro": end_intro()
-		if profile: profile.save()
+		if profile: profile.save(true)
 		if page=="race": pause()
 		elif page=="shuffle": home()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile and page!="closing":

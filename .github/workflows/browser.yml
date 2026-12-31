@@ -25,6 +25,7 @@ jobs:
       - run: node tests/web_menus.cjs dist/run computer_speed
       - run: node tests/web_menus.cjs dist/run nitrox
       - run: node tests/web_menus.cjs dist/run touch_controls
+      - run: node tests/web_menus.cjs dist/run profile_recovery
       - run: node tests/web_loader.cjs
       - uses: actions/upload-artifact@v4
         with:
