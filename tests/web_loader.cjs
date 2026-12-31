@@ -33,3 +33,42 @@ const read = () => ctx.readPack('index',()=>{},'reload');
   }
   console.log('PASS streaming, compatibility fallback, size, digest and privacy policy');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Simulate an older iOS media-query listener, backgrounding, bfcache restore
+// and the storage errors that arrive after Godot has returned from save().
+{
+  const events = new Map();
+  const listen = {
+    addEventListener: (name, fn) => events.set(name, fn),
+    removeEventListener: (name, fn) => { if (events.get(name) === fn) events.delete(name); },
+  };
+  const media = {
+    addListener: fn => events.set('rotate', fn),
+    removeListener: fn => listen.removeEventListener('rotate', fn),
+  };
+  const label = {}, dismiss = {};
+  const warning = {hidden:true, querySelector: name => name === 'span' ? label : dismiss};
+  const env = {window:listen, config:{}, matchMedia:()=>media, document:{...listen,
+    getElementById:id => {assert.equal(id,'save-warning'); return warning;}}};
+  vm.runInNewContext(html.slice(html.indexOf('window.raceitupLifecycle ='),html.indexOf('// A pack is ready')),env);
+  const seen = [];
+  const watcher = listen.raceitupLifecycle.watchPage(event => seen.push(event));
+  events.get('rotate')();
+  env.document.hidden = true;
+  events.get('visibilitychange')();
+  events.get('pagehide')();
+  env.document.hidden = false;
+  events.get('pageshow')();
+  assert.deepEqual(seen, ['rotate','hidden','hidden','visible']);
+  watcher.remove();
+  assert.equal(events.size, 0);
+  env.config.onPrint('IndexedDB not available: test');
+  assert.equal(warning.hidden, false);
+  assert.match(label.textContent, /session/);
+  dismiss.onclick();
+  assert.equal(warning.hidden, true);
+  env.config.onPrintError('Failed to save IDB file system: test');
+  assert.equal(warning.hidden, false);
+  assert.match(label.textContent, /unsaved/);
+  console.log('PASS lifecycle, listener cleanup and storage warnings');
+}

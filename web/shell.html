@@ -79,6 +79,20 @@ a { color: #b8e9ff }
 .game-input:focus { opacity: 1; z-index: 1; color: #09152c; background: white }
 #message { white-space: pre-wrap; overflow-wrap: anywhere }
 #rotate { display: none }
+#save-warning {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 540px);
+  background: #09152c;
+  padding: 10px;
+  color: #ffe34b;
+  text-align: center;
+  font-size: 15px;
+  border-radius: 12px;
+}
+#save-warning button { padding: 5px 12px; margin-left: 8px; font-size: 15px }
 @media (max-height: 440px) {
   .launch { gap: 10px; padding: 12px; font-size: 15px }
   h1 { width: min(100%, 284px) }
@@ -97,6 +111,20 @@ a { color: #b8e9ff }
     color: #c5e3f4;
   }
   #loading ~ #rotate { display: none }
+#save-warning {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 540px);
+  background: #09152c;
+  padding: 10px;
+  color: #ffe34b;
+  text-align: center;
+  font-size: 15px;
+  border-radius: 12px;
+}
+#save-warning button { padding: 5px 12px; margin-left: 8px; font-size: 15px }
 }
 </style>
 </head>
@@ -114,6 +142,9 @@ a { color: #b8e9ff }
     <a href="https://raceitup.prateekdubey.in/">Back to RaceItUp</a>
   </div>
 </section>
+<div id="save-warning" role="alert" hidden>
+  <span></span><button type="button">Dismiss</button>
+</div>
 <div id="rotate">Turn your phone sideways for a wider view.</div>
 <script>
 // All URLs and byte counts come from the current export.
@@ -153,6 +184,49 @@ const config = $GODOT_CONFIG;
 const start = document.getElementById('start');
 const message = document.getElementById('message');
 const bar = document.getElementById('progress');
+
+// Mobile browsers can suspend a visible tab without sending a blur to Godot.
+window.raceitupLifecycle = {
+  watchPage(notify) {
+    const portrait = matchMedia('(orientation: portrait)');
+    const rotate = () => notify('rotate');
+    const hidden = () => notify('hidden');
+    const visibility = () => notify(document.hidden ? 'hidden' : 'visible');
+    if (portrait.addEventListener) portrait.addEventListener('change', rotate);
+    else portrait.addListener(rotate);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', hidden);
+    window.addEventListener('pageshow', visibility);
+    return { remove() {
+      if (portrait.removeEventListener) portrait.removeEventListener('change', rotate);
+      else portrait.removeListener(rotate);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', hidden);
+      window.removeEventListener('pageshow', visibility);
+    }};
+  }
+};
+
+// Godot writes to an in-memory filesystem first. A later IndexedDB error
+// must be visible even when the in-game write initially succeeded.
+function storageWarning(text) {
+  const warning = document.getElementById('save-warning');
+  warning.querySelector('span').textContent = text;
+  warning.querySelector('button').onclick = () => { warning.hidden = true; };
+  warning.hidden = false;
+}
+config.onPrintError = (...args) => {
+  console.error(...args);
+  if (args.some(line => String(line).includes('Failed to save IDB file system'))) {
+    storageWarning('Progress may be unsaved. Keep this tab open, free some device space and save again.');
+  }
+};
+config.onPrint = (...args) => {
+  console.log(...args);
+  if (args.some(line => String(line).includes('IndexedDB not available'))) {
+    storageWarning('Browser storage is unavailable. Progress will only last for this session.');
+  }
+};
 
 // A pack is ready only after it has been checked and copied into Godot's in-memory FS.
 let engine;
@@ -285,7 +359,7 @@ window.raceitupKeyboard = {
     function position() {
       const box = canvas.getBoundingClientRect();
       const editing = document.activeElement === input && viewport;
-      const w = editing ? Math.min(360, viewport.width - 24) : width * box.width;
+      const w = editing ? Math.max(1, Math.min(360, viewport.width - 24)) : width * box.width;
       const h = editing ? Math.min(44, viewport.height) : height * box.height;
       input.style.width = w + 'px';
       input.style.height = h + 'px';
@@ -293,10 +367,19 @@ window.raceitupKeyboard = {
       input.style.top = (editing ? viewport.offsetTop + (viewport.height - h)/2 : box.top + y * box.height) + 'px';
     }
     input.onfocus = () => { position(); notify('focus'); };
-    input.onblur = position;
-    input.oninput = () => notify('input', input.value);
+    input.onblur = () => {
+      // Mobile keyboards can commit a suggestion only on blur.
+      if (input.value !== lastValue) syncValue();
+      position();
+    };
+    let lastValue = input.value;
+    function syncValue() {
+      lastValue = input.value;
+      notify('input', lastValue);
+    }
+    input.oninput = syncValue;
     input.onkeydown = event => {
-      if (event.key === 'Enter' && !event.isComposing) {
+      if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
         event.preventDefault();
         input.blur();
         notify('submit');

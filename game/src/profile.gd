@@ -8,6 +8,8 @@ var file:String
 var read_only=false
 var warning = ""
 var recent_key=""
+# A second running copy must not rotate stale data over a newer profile.
+var primary_hash=""
 func _init(location="",legacy="user://profile.json"):
 	file = location if location else Paths.data_dir().path_join("profile.json")
 	if OS.has_feature("web"):
@@ -25,14 +27,15 @@ func _init(location="",legacy="user://profile.json"):
 		if DirAccess.make_dir_recursive_absolute(file.get_base_dir())!=OK:
 			warning="Move RaceItUp to a writable folder to save"
 			read_only=true
-		elif not FileAccess.file_exists(file) and not FileAccess.file_exists(file+".bak") and not FileAccess.file_exists(file+".tmp"):
+		elif not read_only and not FileAccess.file_exists(file) and not FileAccess.file_exists(file+".bak") and not FileAccess.file_exists(file+".tmp"):
 			migrate(legacy)
 	# A completed primary wins until it has been rotated. If the app closed
 	# between renames, recover the verified pending write before the older backup.
 	for suffix in ["",".tmp",".bak"]:
 		if not FileAccess.file_exists(file+suffix): continue
 		var parsed = JSON.new()
-		if parsed.parse(FileAccess.get_file_as_string(file+suffix))==OK and valid(parsed.data):
+		var original=FileAccess.get_file_as_string(file+suffix)
+		if parsed.parse(original)==OK and valid(parsed.data):
 			data = parsed.data
 			# Unrestricted was stored as 90 in the earliest profiles, then 158 and 200.
 			var limit=data.options.get("limit")
@@ -59,11 +62,12 @@ func _init(location="",legacy="user://profile.json"):
 				if not data.has("course_count"):
 					preserve_unlocks(data,6)
 					for other in data.others.values(): preserve_unlocks(other,6)
+			data.unlocked=int(data.get("unlocked",0))
 			data.course_count=Run.COURSES.size()
 			for i in range(data.cars.size(),Car.TYPES.size()): data.cars.append(Car.design(i))
 			if suffix:
 				warning = "Restored backup" if suffix==".bak" else "Recovered interrupted save"
-				if FileAccess.file_exists(file):
+				if not read_only and FileAccess.file_exists(file):
 					var damaged=file+".damaged"
 					var n=0
 					while FileAccess.file_exists(damaged):
@@ -74,15 +78,33 @@ func _init(location="",legacy="user://profile.json"):
 				if not read_only and suffix==".tmp":
 					# Never reopen our only valid copy for WRITE.
 					read_only=DirAccess.rename_absolute(file+suffix,file)!=OK
+				if not read_only and suffix==".bak":
+					# Make the primary usable immediately. Keep the backup intact
+					# even if the disk fills or the game closes during repair.
+					read_only=not restore_backup(original)
 				if read_only: warning="Recovered save is read-only"
+			if not read_only: primary_hash=original.sha256_text()
 			return
 		warning = "Save could not be opened"
 
 	# Never overwrite damaged saves with a new empty profile.
 	if warning=="Save could not be opened": read_only=true
 
+func restore_backup(original):
+	var staging=file+".recovering"
+	var out=FileAccess.open(staging,FileAccess.WRITE)
+	if not out: return false
+	out.store_string(original)
+	out.flush()
+	var ok=out.get_error()==OK
+	out.close()
+	if ok and FileAccess.get_file_as_bytes(staging)==original.to_utf8_buffer() and DirAccess.rename_absolute(staging,file)==OK:
+		return true
+	DirAccess.remove_absolute(staging)
+	return false
+
 func migrate(legacy):
-	for suffix in ["",".bak"]:
+	for suffix in ["",".tmp",".bak"]:
 		var source=legacy+suffix
 		if not FileAccess.file_exists(source): continue
 		var original=FileAccess.get_file_as_string(source)
@@ -94,6 +116,7 @@ func migrate(legacy):
 		var tmp=file+".migrating"
 		if DirAccess.copy_absolute(ProjectSettings.globalize_path(source),tmp)==OK and FileAccess.get_file_as_string(tmp)==original and DirAccess.rename_absolute(tmp,file)==OK:
 			warning=""
+			primary_hash=original.sha256_text()
 			read_only=false
 			return
 		warning="Cannot copy old save"
@@ -190,14 +213,21 @@ func valid_scores(v):
 				if not number(metric.get(value)): return false
 	return true
 
-func save():
+func save(skip_unchanged=false):
 	if read_only: return false
 	warning=""
+	var present=FileAccess.file_exists(file)
+	if (present and FileAccess.get_sha256(file)!=primary_hash) or (not present and primary_hash!="" and FileAccess.get_sha256(file+".bak")!=primary_hash):
+		warning="Save changed elsewhere. Reopen the game."
+		return false
+	var payload=JSON.stringify(data)
+	var digest=payload.sha256_text()
+	# Repeated focus changes must not replace a distinct backup with a duplicate.
+	if skip_unchanged and present and digest==primary_hash: return true
 	var tmp = FileAccess.open(file+".tmp",FileAccess.WRITE)
 	if not tmp:
 		warning = "Cannot save"
 		return false
-	var payload=JSON.stringify(data)
 	tmp.store_string(payload)
 	tmp.flush()
 	var ok = tmp.get_error()==OK
@@ -208,7 +238,9 @@ func save():
 		if FileAccess.file_exists(file) and DirAccess.rename_absolute(file,file+".bak")!=OK:
 			warning = "Backup failed"
 			return false
-		if DirAccess.rename_absolute(file+".tmp",file)==OK: return true
+		if DirAccess.rename_absolute(file+".tmp",file)==OK:
+			primary_hash=digest
+			return true
 		# Leave the backup intact. A partial copy could replace it on retry.
 	warning = "Cannot save"
 	return false

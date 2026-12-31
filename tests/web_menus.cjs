@@ -8,7 +8,7 @@ const suite = process.argv[3] || 'web_menus';
 // The upgrade runner invokes each phase in a new in-memory filesystem.
 const phase = process.argv[4];
 const upgrade = suite === 'web_upgrade' && ['seed', 'race', 'reload'].includes(phase);
-const controls = {nitrox:'Nitrox input: 0 failures', touch_controls:'Touch controls: 0 failures'};
+const controls = {profile_recovery:'Profile recovery 114 checks, 0 failures', nitrox:'Nitrox input: 0 failures', touch_controls:'Touch controls: 0 failures'};
 if (!upgrade && !['web_menus', 'computer_speed', ...Object.keys(controls)].includes(suite)) throw new Error('Unknown suite');
 const speedTest = suite === 'computer_speed';
 const expected = controls[suite] ? controls[suite] : upgrade ? 'UPGRADE PASS ' + phase : speedTest ? 'Computer speed failures=0' : 'WEB MENU TEST failures=0';
@@ -21,6 +21,7 @@ const web = {
   requestAnimationFrame: fn => setTimeout(() => fn(performance.now()), 16),
   cancelAnimationFrame: clearTimeout, navigator: {language: 'en', userAgent: 'Web QA'},
   location: {href: 'http://localhost/'}, document: {...events, getElementById: () => canvas},
+  raceitupLifecycle: {watchPage(notify) { web.lifecycle = notify; return {remove() { delete web.lifecycle; }}; }},
   raceitupAssets: {fleet: 0.3, tracks: 0.2, retry(name) { this[name] = 0; }},
 };
 if (speedTest || upgrade || controls[suite]) web.raceitupAssets.fleet = web.raceitupAssets.tracks = 1;
