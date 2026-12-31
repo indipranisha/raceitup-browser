@@ -14,6 +14,80 @@ var entrant=-1
 var forming=false
 var race_result={}
 var safe_cap=INF
+var line_drag=0.
+var auto_braking=false
+var clean_pass=false
+var moved_lane=false
+var goal_start=-1
+var goal_items=0
+var goal_won=false
+var goal_ended=false
+var goal_hidden=false
+var goal_wins=0
+
+func start_goal():
+	goal_start=elapsed
+	goal_items=pickups.count
+	goal_ended=false
+	goal_won=false
+	goal_hidden=false
+
+func update_goal():
+	if goal_hidden or goal_ended: return
+	if goal_start<0:
+		if speed>0: start_goal()
+		return
+	if pickups.count-goal_items>=5:
+		goal_won=true
+		goal_ended=true
+		goal_wins+=1
+	elif elapsed-goal_start>=60*HZ:
+		goal_ended=true
+
+func pass_hint():
+	if clean_pass or tour or entrant>=0 or level>1 or speed<=0: return ""
+	var lane=0 if x< -3.5 else 1
+	if x>0: return ""
+	var possible=false
+	for t in traffic:
+		if t.v<0: continue
+		if t.turn and absf(t.d)<95.: return ""
+		if t.lane==lane and t.d>8. and t.d<85. and speed>t.v*3.6: possible=true
+		if t.lane==(1-lane) and t.d> -40. and t.d<95.: return ""
+	if possible: return "Pass left  •  A / ←" if lane else "Pass right  •  D / →"
+	return ""
+
+# Optional skill medals are independent of the participation stamp.
+static func item_target(metres):
+	return ceili(metres/200.)
+
+static func target_ticks(tier,metres):
+	return roundi((metres*3.6/CAPS[tier]+3.)*HZ)
+
+func medals():
+	var bits=0
+	if clean_pass: bits|=1
+	if pickups.count>=item_target(finish_m): bits|=2
+	if elapsed<=target_ticks(level,finish_m) and moved_lane: bits|=4
+	return bits
+
+
+func line_index():
+	return maxi(2,floori((distance+45.)/Pickups.SPACING))
+
+func line_lane():
+	return Pickups.line_lane(route,line_index())
+
+# All four cars pay the same cornering cost away from the marked exit.
+# Ramp through each bend and leave a transition before the next chain.
+func line_factor():
+	if not line_drag or distance<200. or finish_m-nose()<18.: return 1.
+	var cell=floori(distance/Pickups.SPACING)
+	var lateral=absf(x-LANES[Pickups.line_lane(route,cell)])
+	var wide=smoothstep(1.35,5.0,lateral)
+	var phase=fposmod(distance,100.)
+	return 1.-line_drag*wide*smoothstep(0.,40.,phase)*(1.-smoothstep(78.,100.,phase))
+
 var gates=0
 var finish_us=-1
 
@@ -145,6 +219,7 @@ func _init(settings: Dictionary, tier:int, place:int, endless:bool, clock:int, s
 
 	if route==5: tour=Tour.new(self)
 	pickups=Pickups.new(seed_value)
+	pickups.racing=entrant>=0
 	pickups.refresh(self)
 
 func assign_plate(t):
@@ -156,7 +231,10 @@ func assign_plate(t):
 
 func set_speed(t):
 	var v = TRAFFIC_KMH[level] / 3.6
-	t.v = v * (rng.randf_range(0.55,0.90) if t.lane<2 else -rng.randf_range(0.54,0.88))
+	if level<2 and t.lane<2 and route!=5:
+		t.v=CAPS[level]/3.6*rng.randf_range(.61,.77)
+	else:
+		t.v = v * (rng.randf_range(0.55,0.90) if t.lane<2 else -rng.randf_range(0.54,0.88))
 
 # A contact episode counts once towards Fewest bumps. Prolonged rubbing
 # wears the paint on a fixed clock, independent of render rate and camera.
@@ -394,6 +472,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		if start%60 == 0: events.append("go" if not start else "tick")
 		return
 	elapsed += 1
+	if roam and not tour: update_goal()
 	if recovery:
 		if recovery==180: events.append("repair")
 		recovery -= 1
@@ -434,7 +513,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 		if desired>0 and safe_cap<minf(opts.limit,boosted_speed(desired,1. if shift else boost_power)):
 			safe=true
 			desired=minf(desired,safe_cap)
-	elif (level<2 or opts.assist or opts.get("slow",false)) and desired>0:
+	elif (level<2 or (cruising and not forward) or opts.assist or opts.get("slow",false)) and desired>0:
 		for t in (tour.vehicles if tour else traffic):
 			if t.v<=0: continue
 			var pace=maxf(0.,t.get("velocity",t.v))
@@ -454,6 +533,9 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 			if limit<ceiling:
 				desired=minf(desired,limit)
 				safe=true
+	auto_braking=safe
+	if entrant>=0 and desired>0:
+		desired=minf(desired,CAPS[level]*line_factor())
 	if base*desired<0: desired = 0
 	if safe and desired<base: braking=true
 	previous_base=base
@@ -510,6 +592,7 @@ func step(forward:bool, backward:bool, turn:float, brake:bool, shift:bool):
 	var dx = chassis.lateral*DT*tick_fraction
 	if absf(x)<0.45: dx *= 0.65
 	x += dx
+	if turn and x> -3.5: moved_lane=true
 	stripe(prev_x,x)
 	if not forming and not turn and absf(speed)>1 and opts.assist:
 		var nearest = LANES[clampi(floori((x+7)/3.5),0,3)]
@@ -699,6 +782,7 @@ func resolve_contacts(dz):
 	var other_axis
 	var forward=Spec.heading(distance,route).rotated(-direction*Spec.STEER_YAW-chassis.yaw)
 	var passes=[]
+	var overtook=false
 	for t in traffic:
 		var id=int(t.get("model",0))
 		var span=Spec.LENGTH[model]+Spec.LENGTH[id]
@@ -738,6 +822,8 @@ func resolve_contacts(dz):
 				t.gap=minf(t.gap,gap)
 				if shield or speed<=0: t.pass=true
 		if t.d< -span-1.5 and not t.pass:
+			if moved_lane and t.v>0 and speed>t.v*3.6 and t.gap<5. and t.gap>0. and not shield and clean>35. and x<0:
+				overtook=true
 			if t.gap>=0 and t.gap<=0.75 and speed>0 and not shield:
 				passes.append(t)
 			t.pass=true
@@ -784,6 +870,9 @@ func resolve_contacts(dz):
 			var sign_depth=1. if offset.dot(forward)>=0 else -1.
 			target.d=sign_depth*maxf(absf(target.d)+.10,Spec.LENGTH[model]+Spec.LENGTH[id]+.04)
 		return
+	if overtook and not clean_pass:
+		clean_pass=true
+		events.append("stamp")
 	for passed in passes:
 		stats.passes+=1
 		events.append("pass")

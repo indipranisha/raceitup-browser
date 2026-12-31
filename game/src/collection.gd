@@ -12,12 +12,12 @@ static func title(id):
 	return Run.Pickups.NAMES[id]
 
 static func origin(id):
-	if id==Art.CUP: return "Personal best"
+	if id==Art.CUP: return "Race finish"
 	return Run.MAPS[5 if id==Art.STAR else id]
 
 # Read existing bests rather than counting a record multiple times across
 # different difficulties, control settings, race lengths or Free Roam.
-static func bests(records):
+static func bests(records,book={}):
 	var counts=[]
 	counts.resize(SERIES.size())
 	counts.fill(0)
@@ -29,6 +29,17 @@ static func bests(records):
 		if route==5:
 			counts[Art.STAR]=maxi(counts[Art.STAR],int(row.get("stars",{}).get("value",0)))
 		if " · Free · " not in event and row.has("time") and row.time.value>0: counts[Art.CUP]=1
+	# Old profiles kept only the latest race and the aggregate finish count.
+	if book.get("finishes",0)>0: counts[Art.CUP]=1
+	var last=book.get("last",{})
+	if last.get("place",0) and (last.get("items") is float or last.get("items") is int):
+		var route=int(last.route)
+		counts[route]=maxi(counts[route],clampi(int(last.items),0,50))
+	for map in book.get("cards",{}):
+		var route=Run.MAPS.find(map)
+		if route>=0:
+			counts[route]=maxi(counts[route],book.cards[map])
+			counts[Art.CUP]=1
 	return counts
 
 static func image(ui,id,x,y,size):
@@ -73,7 +84,7 @@ static func gallery(game):
 	game.screen("collection",game.records)
 	ui.panel(0,0,1280,720,"#050911ed",0)
 	ui.heading("My collection",game.records)
-	var counts=bests(game.data.records)
+	var counts=bests(game.data.records,game.data.get("competition",{}))
 	ui.text(game.data.player,645,30,380,53,24,"#dbe5f8",2)
 	ui.text("%d / %d"%[counts.size()-counts.count(0),counts.size()],1045,28,190,57,34,"#ffcb61",2)
 	for i in SERIES.size():
@@ -99,11 +110,11 @@ static func detail(game,index):
 	game.screen("collectible",gallery.bind(game))
 	ui.panel(0,0,1280,720,"#050911ed",0)
 	ui.heading("My collection",gallery.bind(game))
-	var count=bests(game.data.records)[id]
+	var count=bests(game.data.records,game.data.get("competition",{}))[id]
 	var f=card(ui,id,132,121,448,544,count)
 	if not game.opts.reduced: shine(f)
 	var how="Find the %s on\n%s."%[title(id).to_lower(),origin(id)]
-	if id==Art.CUP: how="Finish a race and set\na personal best."
+	if id==Art.CUP: how="Finish a Solo Race or a race\nagainst the computer."
 	if id==Art.STAR: how="Find the gold stars along\nthe World Tour roads."
 	if id==5: how="Drive through a globe\nin World Tour."
 	ui.text("CARD  %02d   /   %02d"%[index+1,SERIES.size()],670,176,510,43,21,Color(TINT[id]),0)

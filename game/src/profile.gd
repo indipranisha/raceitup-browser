@@ -1,13 +1,25 @@
 extends RefCounted
 const Car = preload("car.gd")
 const Run = preload("run.gd")
-const DEFAULTS = {"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"random_speed":Run.RANDOM_SPEEDS[0],"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
+const DEFAULTS = {"junctions":true,"goals":true,"compact":false,"cruise":false,"length_m":Run.DEFAULT_LENGTH,"auto_lights":true,"assist":false,"weave":true,"slow":false,"limit":Run.FULL_SPEED,"random_speed":Run.RANDOM_SPEEDS[0],"reduced":false,"hints":true,"voice":false,"sound":65,"music":30,"mute":false,"graphics":0,"blur":true,"mirror":true,"speech":65,"view":0}
 var data = {"course_count":Run.COURSES.size(),"speed_revision":4,"version":1,"options":DEFAULTS.duplicate(),"cars":[],"slot":0,"clock":0,"stamps":[],"records":{},"queue":[]}
 const Paths=preload("install_paths.gd")
 var file:String
 var read_only=false
 var warning = ""
 var recent_key=""
+var improvements=[]
+
+func medal_bits(tier,route):
+	return int(data.get("medals",{}).get(str(Run.stamp(tier,route)),0))
+
+func medal_total():
+	var total=0
+	for bits in data.get("medals",{}).values():
+		for flag in [1,2,4]:
+			if int(bits)&flag: total+=1
+	return total
+
 # A second running copy must not rotate stale data over a newer profile.
 var primary_hash=""
 func _init(location="",legacy="user://profile.json"):
@@ -197,6 +209,10 @@ func valid(v):
 func valid_scores(v):
 	if not v is Dictionary or not v.get("records") is Dictionary or not v.get("stamps") is Array or not index_ok(v.get("unlocked",0),4): return false
 	if not valid_competition(v.get("competition",{})): return false
+	var medals=v.get("medals",{})
+	if not medals is Dictionary: return false
+	for key in medals:
+		if not key is String or not key.is_valid_int() or str(int(key))!=key or not index_ok(int(key),34) or not index_ok(medals[key],7): return false
 	for stamp in v.stamps:
 		if not index_ok(stamp,Run.COURSES.size()*Run.LEVELS.size()-1) or v.stamps.count(stamp)!=1: return false
 	for record_set in v.records.values():
@@ -261,13 +277,14 @@ func switch_player(raw):
 		if name.nocasecmp_to(existing)==0: name=existing
 	if data.player==name: return save()
 	var old=data.player
-	var prior={"competition":data.get("competition",{}),"records":data.records,"stamps":data.stamps,"unlocked":data.unlocked}
+	var prior={"medals":data.get("medals",{}),"competition":data.get("competition",{}),"records":data.records,"stamps":data.stamps,"unlocked":data.unlocked}
 	var next=data.others.get(name)
 	# The first named player inherits the old single-driver save.
 	if old:
 		data.others[old]=prior
 		data.others.erase(name)
 		data.competition=next.get("competition",{}) if next else {}
+		data.medals=next.get("medals",{}) if next else {}
 		data.records=next.records if next else {}
 		data.stamps=next.stamps if next else []
 		data.unlocked=int(next.unlocked) if next else 0
@@ -279,6 +296,7 @@ func switch_player(raw):
 	data.others.erase(old)
 	if next: data.others[name]=next
 	data.competition=prior.competition
+	data.medals=prior.medals
 	data.records=prior.records
 	data.stamps=prior.stamps
 	data.unlocked=prior.unlocked
@@ -314,6 +332,12 @@ func valid_competition(book):
 		var entry=book.bests[key]
 		if not entry is Dictionary or not index_ok(entry.get("place"),5) or entry.place<1: return false
 		if not number(entry.get("time")) or entry.time<=0: return false
+		for metric in ["fastest_place","place_time"]:
+			if entry.has(metric) and (not number(entry[metric]) or entry[metric]<=0): return false
+	var cards=book.get("cards",{})
+	if not cards is Dictionary: return false
+	for key in cards:
+		if key not in Run.MAPS or not index_ok(cards[key],50): return false
 	if not book.has("last"): return true
 	var result=book.last
 	if not result is Dictionary or not result.get("key") is String: return false
@@ -328,6 +352,13 @@ func begin_competition(r):
 	if not data.has("competition") or not data.competition:
 		data.competition={"starts":0,"finishes":0,"wins":0,"shared":0,"podiums":0,"withdrawals":0,"bests":{}}
 	var book=data.competition
+	# A pre-upgrade save retained one result. Preserve those items before
+	# replacing the last race with an in-progress entry.
+	if not book.has("cards"):
+		book.cards={}
+		var last=book.get("last",{})
+		if last.get("place",0) and number(last.get("items")):
+			book.cards[Run.MAPS[int(last.route)]]=clampi(int(last.items),0,50)
 	book.starts=int(book.get("starts",0))+1
 	info.id=book.starts
 	book.last=info.duplicate()
@@ -345,7 +376,18 @@ func record_competition(r):
 			if info.place<=3: book.podiums+=1
 			var best=book.bests.get(info.key,info)
 			info.best=not book.bests.has(info.key) or info.time<best.time
-			book.bests[info.key]={"place":mini(best.place,info.place),"time":mini(best.time,info.time)}
+			# Store both associations. Never infer a pairing for a legacy best.
+			var entry=best.duplicate() if book.bests.has(info.key) else {}
+			if info.best or info.time==best.time and info.place<entry.get("fastest_place",5):
+				entry.fastest_place=info.place
+			if info.place<best.place or (info.place==best.place and info.time<=entry.get("place_time",INF)):
+				entry.place_time=info.time
+			entry.place=mini(best.place,info.place)
+			entry.time=mini(best.time,info.time)
+			book.bests[info.key]=entry
+			if not book.has("cards"): book.cards={}
+			var map=Run.MAPS[info.route]
+			book.cards[map]=maxi(book.cards.get(map,0),info.items)
 		else: book.withdrawals+=1
 		book.last=info.duplicate()
 	return {"saved":save(),"wins":[]}
@@ -354,9 +396,13 @@ func record(r):
 	if r.entrant>=0: return record_competition(r)
 	if not r.random_drive: data.clock = r.world
 	var improved = []
+	improvements.clear()
 	if r.active>0 and (r.roam or r.finished):
 		var id = Run.stamp(r.level,r.route)
-		if not r.roam and not data.stamps.has(id): data.stamps.append(id)
+		if not r.roam:
+			if not data.stamps.has(id): data.stamps.append(id)
+			if not data.has("medals"): data.medals={}
+			data.medals[str(id)]=medal_bits(r.level,r.route)|r.medals()
 		var key = "%s · L%d · %s · %s%s%s%s"%[Run.MAPS[r.route],r.level+1,"Free" if r.roam else "%.2f km"%(r.finish_m/1000.0),"Cruise" if r.opts.cruise else "Manual",(" + assist" if r.opts.assist else "")+(" + slow" if r.level>=2 and r.opts.slow else ""),"" if r.opts.weave else " steady","" if r.opts.limit==Run.FULL_SPEED else " %d"%r.opts.limit]
 		recent_key=key
 		var record_set = data.records.get(key,{})
@@ -372,6 +418,7 @@ func record(r):
 					win = r.stats.hits<prev.hits
 			if win:
 				improved.append(metric)
+				improvements.append({"metric":metric,"change":value-prev.value if prev else null})
 				record_set[metric] = {"value":value,"metres":result.metres,"hits":r.stats.hits,"date":Time.get_date_string_from_system(),"car":Car.TYPES[r.model]}
 		record_set.last = result
 		data.records[key] = record_set

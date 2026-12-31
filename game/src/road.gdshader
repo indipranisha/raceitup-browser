@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform bool grid=false;
+uniform vec4 lights_xz[4];
+uniform float braking;
 uniform sampler2D asphalt : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D wear : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform bool tour=false;
@@ -103,5 +106,25 @@ void fragment(){
 		float glint=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),5.);
 		ALBEDO=ALBEDO*(1.-.39*wet)+vec3(.055,.081,.115)*wet*glint;
 		ROUGHNESS=mix(ROUGHNESS,.18+.09*stone.g,wet);
+	}
+	if(grid){
+		// Damp tarmac catches the grazing light between the aggregate.
+		ALBEDO*=.47+.21*stone.r;
+		ROUGHNESS=.36+.25*stone.g+.12*stone.b;
+		SPECULAR=.33;
+		// The four light pools move with the actual bumpers, even on the ring.
+		EMISSION=vec3(0.);
+		vec2 point=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xz;
+		for(int i=0;i<4;i++){
+			vec2 axis=normalize(lights_xz[i].xy-lights_xz[i].zw);
+			vec2 rel=point-lights_xz[i].xy;
+			float along=dot(axis,rel);
+			float behind=dot(-axis,point-lights_xz[i].zw);
+			float across=abs(dot(vec2(-axis.y,axis.x),rel));
+			float width=.23+.09*max(0.,along);
+			float beam=exp(-pow(abs(across-.65)/width,2.))*smoothstep(-.1,.5,along)*exp(-.49*max(0.,along));
+			float stop=exp(-abs(across-.66)*3.7)*smoothstep(-.2,.32,behind)*exp(-.86*max(0.,behind));
+			EMISSION+=(vec3(.28,.57,.87)*beam+vec3(1.,.036,.01)*stop*(.36+braking))*(.12+.58*stone.r);
+		}
 	}
 }

@@ -11,8 +11,19 @@ const AXLES=[Vector3(-0.586,0.672,0.342),Vector3(-0.61,0.588,0.411),Vector3(-0.6
 	Vector3(-1.31/2.32,1.29/2.32,.312),Vector3(-1.32/2.26,1.29/2.26,.345)]
 const STEER_YAW=0.11
 
+# Coastal sweep, rolling hills, forest switchbacks, town slalom,
+# mountain approach, ring (unused), candy chicane and long garage straights.
+const BENDS=[72.,64.,48.,53.,66.,58.,46.,82.]
+const SWEEPS=[130.,95.,114.,87.,146.,103.,105.,148.]
+const WIDTHS=[7.,9.,6.,9.,15.,14.5,8.,16.]
+
 static func curve(s,route):
-	return sin(s/58.0)*(6+route*1.7)+sin(s/103.0)*9
+	return sin(s/BENDS[route])*WIDTHS[route]+sin(s/SWEEPS[route])*9.
+
+static func curvature(s,route):
+	var a=BENDS[route]
+	var b=SWEEPS[route]
+	return -sin(s/a)*WIDTHS[route]/(a*a)-sin(s/b)*9./(b*b)
 
 static func heading(s,route):
 	return Vector2(curve(s+1,route)-curve(s-1,route),2.0).normalized()
