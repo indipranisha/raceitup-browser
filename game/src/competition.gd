@@ -60,6 +60,7 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	for i in SIZE:
 		var lane=grid.find(i)
 		var r=Run.new(opts,tier,route,false,clock_tick,seed_value,model if i==0 else pool[i-1],i)
+		r.line_drag=[.035,.085,.155][difficulty]
 		cars.append(r)
 		if r.tour: r.finish_m=LAP
 		if i:
@@ -86,7 +87,7 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	rank=place(0)
 	confirmed_rank=rank
 	pending_rank=rank
-	cars[0].race_result={"size":SIZE,"key":"v3/%d/%d/%d/%d/%d/%d/%d/%d/%d"%[route,roundi(cars[0].finish_m),tier,skill,opts.limit,int(opts.assist),int(opts.slow),int(opts.cruise),daylight],"seed":seed_value,"slot":rank,"difficulty":skill,"route":route,"tier":tier,"length":int(opts.length_m),"day":daylight,"car":model}
+	cars[0].race_result={"size":SIZE,"key":"v4/%d/%d/%d/%d/%d/%d/%d/%d/%d"%[route,roundi(cars[0].finish_m),tier,skill,opts.limit,int(opts.assist),int(opts.slow),int(opts.cruise),daylight],"seed":seed_value,"slot":rank,"difficulty":skill,"route":route,"tier":tier,"length":int(opts.length_m),"day":daylight,"car":model}
 	if visuals: snapshot()
 
 func delta(a,b):
@@ -186,6 +187,11 @@ func rejoin(r):
 			var d=delta(r,q)
 			var closing=maxf(0.,-signf(d)*q.speed/3.6)
 			gap=minf(gap,absf(d)-closing-Spec.LENGTH[q.model]-Spec.LENGTH[r.model])
+		# A driver has already seen this lane through the countdown. Keep
+		# it if the projected gap remains clear despite rivals changing lanes.
+		if r.recovery==1 and x==preferred and gap>=40.:
+			r.last_safe=x
+			break
 		if gap>best or (gap==best and absf(x-preferred)<absf(r.last_safe-preferred)):
 			best=gap
 			r.last_safe=x

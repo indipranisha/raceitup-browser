@@ -366,7 +366,7 @@ func fairness_test():
 	check(launches.max()-launches.min()<.01,"equal competition acceleration for all models on dry road")
 	var f=pack()
 	var r=f.cars[0]
-	check(r.race_result.key.begins_with("v3/"),"distinct records for revised grid")
+	check(r.race_result.key.begins_with("v4/"),"distinct records for the racing line rules")
 	for cap in Run.LIMITS:
 		var opts=Profile.DEFAULTS.duplicate()
 		opts.limit=cap

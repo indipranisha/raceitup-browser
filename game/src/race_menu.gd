@@ -16,6 +16,7 @@ var slot=0
 var rows=[]
 var labels=[]
 var old_order=""
+var cup_button
 
 static func driver_name(id):
 	return "#%d  %s"%[id,Field.NAMES[id]] if id else "You"
@@ -108,7 +109,7 @@ func setup(g):
 	ui.text("Opponent difficulty",70,280,590,35,21,UI.PAPER,0)
 	for i in 3:
 		ui.button(Field.LEVELS[i],70+202*i,325,190,53,difficulty.bind(i,g),UI.GOLD if skill==i else UI.NAVY,"",22)
-	ui.text(["More room to pass","Close racing and quick passes","Fast reactions and timed Nitrox"][skill],70,385,598,34,17,SOFT,0)
+	ui.text(["Follow the items for faster exits","Race for the item line • pass when clear","Master the item line and time Nitrox"][skill],70,385,598,34,17,SOFT,0)
 	var models=Car.TYPES.map(func(t): return t.replace("Sedan · ","").replace("SUV · ",""))
 	var garage=[]
 	for design in g.data.cars:
@@ -124,7 +125,7 @@ func setup(g):
 	ui.select("Race distance",["1 lap    /    2.64 km"] if tour else lengths,0 if tour else Run.LENGTHS.find(length_m),70,531,280,func(i): length_m=Run.LENGTHS[i]).disabled=tour
 	ui.select("Time of day",DAY,day,372,531,292,func(i): day=i)
 	var cap=int(g.opts.limit)
-	var note="No Nitrox headroom at this limit" if cap<=Run.CAPS[g.tier] else "Same speed rules for all four cars"
+	var note="No Nitrox headroom at this limit" if cap<=Run.CAPS[g.tier] else "Release Shift after a burst. Press again to boost."
 	ui.text(note,70,615,590,35,16,GOLD if cap<=Run.CAPS[g.tier] else SOFT,0)
 	var preview=field(g)
 	ui.panel(714,266,521,291,INK,10)
@@ -161,7 +162,10 @@ func results(g):
 	ui.text(("Tied " if info.tie>1 else "")+["1st","2nd","3rd","4th"][f.rank-1],70,236,350,99,64,GOLD,0)
 	ui.text(time_text(info.time),72,342,350,45,32,UI.WHITE,0)
 	ui.text("%d pts    /    %d collected"%[r.score(),r.pickups.count],72,392,350,36,20,SOFT,0)
-	ui.text("Personal best!" if info.best else "Best   "+time_text(g.data.competition.bests[info.key].time),72,441,350,38,22,"#66f1bd",0)
+	var target=Run.item_target(r.finish_m)
+	var medal="Collector medal" if info.items>=target else "%d more for collector"%[target-info.items]
+	ui.text(medal,72,431,350,30,19,GOLD,0)
+	ui.text("Fastest time!" if info.best else "Fastest   "+time_text(g.data.competition.bests[info.key].time),72,463,350,30,19,"#66f1bd",0)
 	ui.panel(467,129,762,376,INK,10)
 	ui.text("FINISH ORDER",493,143,318,37,18,SOFT,0)
 	ui.text("TIME",837,143,166,37,16,SOFT,2)
@@ -175,8 +179,20 @@ func results(g):
 		labels.append([ui.text("",507,y,66,55,22),ui.text("",582,y,217,55,22,UI.WHITE,0),ui.text("",801,y,201,55,21,UI.WHITE,2),ui.text("",1015,y,173,55,18,SOFT,2)])
 	refresh(f)
 	ui.button("Home",49,552,270,87,g.home,UI.NAVY,"home",24)
+	if g.cup_round>=0:
+		ui.text("Champion Cup  •  Round %d / 3"%(g.cup_round+1),337,552,419,87,23,GOLD)
+		cup_button=ui.button("Standings",774,552,455,87,g.cup_standings,UI.GREEN,"cup",27)
+		ui.focus_first=cup_button
+		update_cup(f)
+		return
 	ui.button("New Race",337,552,419,87,new_race.bind(g),UI.NAVY,"flag",26)
-	ui.focus_first=ui.button("Rematch",774,552,455,87,g.start_computer,UI.GREEN,"restart",29)
+	if info.gap>0:
+		ui.text(("%.6f s to beat" if info.gap<10000 else "%.3f s to beat")%(info.gap/1000000.),775,508,453,36,20,GOLD)
+	ui.focus_first=ui.button("Rematch",774,552,455,87,g.start_computer.bind(true),UI.GREEN,"restart",29)
+
+func update_cup(f):
+	cup_button.disabled=not f.cars[f.order.back()].finished
+	cup_button.text="Waiting for finishers" if cup_button.disabled else "Standings"
 
 func new_race(g):
 	g.field=null
@@ -219,9 +235,19 @@ func history(g):
 	var key=field(g).cars[0].race_result.key
 	var best=book.get("bests",{}).get(key)
 	var bests=book.get("bests",{})
-	var previous=bests.get(key.replace("v3/","v2/"),bests.get(key.replace("v3/","v1/")))
+	var previous=bests.get(key.replace("v4/","v3/"))
+	var legacy=bests.get(key.replace("v4/","v2/"),bests.get(key.replace("v4/","v1/")))
 	ui.text(Run.MAPS[g.route]+"   /   "+Field.LEVELS[skill]+"   /   Level "+str(g.tier+1),150,413,980,47,22)
-	ui.text("Best   "+time_text(best.time)+"    /    Place   "+str(int(best.place)) if best else "Finish with these settings to set a personal best.",150,467,980,49,24,SOFT)
-	if previous:
-		ui.text("Five-car grid    /    "+time_text(previous.time)+"    /    Place "+str(int(previous.place)),150,517,980,34,18,SOFT)
+	if best:
+		var fast="Fastest   "+time_text(best.time)
+		if best.has("fastest_place"): fast+="  (P%d)"%best.fastest_place
+		var rank="Best place   P%d"%best.place
+		if best.has("place_time"): rank+="  ("+time_text(best.place_time)+")"
+		ui.text(fast+"      •      "+rank,150,457,980,42,22,SOFT)
+	else:
+		ui.text("Finish with these settings to set a personal best.",150,457,980,42,21,SOFT)
+	for i in 2:
+		var row=[previous,legacy][i]
+		if row:
+			ui.text("%s    /    Fastest %s    /    Best place %d"%[["Previous rules","Five-car grid"][i],time_text(row.time),row.place],150,500+i*30,980,29,16,SOFT)
 	ui.focus_first=ui.button("Back to setup",426,590,428,77,setup.bind(g),UI.GREEN,"back",24)

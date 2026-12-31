@@ -16,7 +16,7 @@ func snap(label):
 	print(label," ",game.page)
 func press(name):
 	for node in game.ui.get_children():
-		if node is Button and (node.text.nocasecmp_to(name)==0 or node.tooltip_text==name):
+		if node.visible and node is Button and (node.text.nocasecmp_to(name)==0 or node.tooltip_text==name):
 			node.pressed.emit()
 			return
 	check(false,"missing "+name)
@@ -51,6 +51,7 @@ func test():
 	game.race_menu.change_car(5,game)
 	await snap("setup")
 	press("Start Race")
+	await wait_for_launch(game)
 	check(game.field and game.world.others.size()==3,"four cars")
 	check(game.page=="grid_intro" and game.grid_intro.cars.size()==4,"four-car arrival")
 	game.set_process(false)
@@ -90,8 +91,8 @@ func test():
 	var book=game.data.competition
 	check(book.finishes==1 and book.starts==1 and not game.data.stamps and not game.data.records,"separate result")
 	press("Rematch")
-	check(game.page=="grid_intro","rematch montage")
-	press("Skip")
+	await wait_for_launch(game)
+	check(game.page=="race" and game.run.start==180 and not game.grid_intro,"rematch countdown")
 	check(game.field.grid==grid and game.run.elapsed==0,"rematch")
 	for i in 181: game._physics_process(1./60)
 	game.pause()
@@ -106,6 +107,7 @@ func test():
 	press("World Tour")
 	game.opts.reduced=true
 	press("Start Race")
+	await wait_for_launch(game)
 	check(game.page=="grid_intro" and game.grid_intro.clouds.is_empty(),"quiet grid on reduced motion")
 	game.send_key(KEY_SPACE,true)
 	game.send_key(KEY_SPACE,false)
@@ -128,3 +130,11 @@ func test():
 	await game.sound.drain()
 	print("Computer race UI failures ",fails)
 	quit(int(fails>0))
+
+# Browser scenery is constructed over multiple frames before the countdown.
+func wait_for_launch(scene):
+	for frame in 160:
+		if scene.page!="loading": return
+		await process_frame
+		if DisplayServer.get_name()=="headless": RenderingServer.frame_post_draw.emit()
+	check(false,"scenery loading timed out")

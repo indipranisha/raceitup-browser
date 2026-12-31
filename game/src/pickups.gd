@@ -3,6 +3,7 @@ extends RefCounted
 const VALUE = 100
 const SPACING = 100
 const NAMES = ["Shell","Apple","Pine","Prism","Snowflake","Globe","Toffee","Mini car"]
+var racing=false
 var seed_value
 var count = 0
 var last_tick = -1000
@@ -26,7 +27,20 @@ func placement(index,route):
 		lanes[i]=lanes[j]
 		lanes[j]=temp
 	random.seed=hash([seed_value,route,index])
-	return Vector2(lanes[slot]*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
+	var lane=line_lane(route,index) if racing and index>=2 else lanes[slot]
+	return Vector2(lane*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
+
+# Entry pairs give a driver time to settle after a pass. The following
+# souvenir chain marks the fast line. Lanes are numbered from the left.
+const LINES=[
+	[0,1,2,3,2,1], [1,0,1,2,3,2], [0,1,2,1,2,1], [3,2,1,0,1,2],
+	[1,0,1,2,1,2], [0,1,2,3,2,1], [2,1,0,1,2,3], [0,1,2,3,2,1]
+]
+const CHAIN=[3,4,2,3,4,3,2,3]
+
+static func line_lane(route,index):
+	var line=LINES[route]
+	return line[floori(maxi(0,index-2)/float(CHAIN[route]))%line.size()]
 
 func refresh(r):
 	var progress = r.path if r.tour and r.entrant<0 else r.distance

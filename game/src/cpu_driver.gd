@@ -109,23 +109,29 @@ func space(field,r,index,changing):
 		if changing and (r.forming or other.forming) and gap<maxf(12.,v*.7): return -INF
 		if d<0:
 			# Never squeeze a faster car behind us, including one on boost.
-			if changing and gap<maxf(4.+maxf(0.,u)*.23,(u-v)*3.+4.): return -INF
+			if changing and gap<maxf(10.+maxf(0.,u)*.48,(u-v)*3.+10.): return -INF
 		else:
 			if changing:
-				var needed=maxf(4.+v*.23,(v-u)*3.+4.)
+				var needed=maxf(9.+v*.48,(v-u)*3.+10.)
 				if v>u: needed=maxf(needed,safe_distance(v,u,r.chassis.grip,r.chassis.grade))
 				if gap<needed: return -INF
 			reach=minf(reach,gap+u*3.-safe_distance(v,u,r.chassis.grip,r.chassis.grade))
 	return reach
 
+# Prefer moving one lane closer to the next chain, but only inside
+# the existing collision forecast. A blocked exit never wins a reservation.
+func line_value(r,index):
+	if r.distance<140. or r.finish_m-r.distance<70.: return 0.
+	return -abs(index-r.line_lane())*[8.,15.,24.][skill]
+
 func plan(field,r):
 	if lane!=target or absf(r.x-Run.LANES[lane])>.35: return
 	if wait>0 and not brake: return
-	var best=space(field,r,lane,false)+2.
+	var best=space(field,r,lane,false)+2.+line_value(r,lane)
 	var choice=lane
 	for candidate in [lane-1,lane+1]:
 		if candidate<0 or candidate>3: continue
-		var room=space(field,r,candidate,true)
+		var room=space(field,r,candidate,true)+line_value(r,candidate)
 		if room>best:
 			best=room
 			choice=candidate
@@ -203,7 +209,7 @@ func decide(field,r):
 	var cap=minf(Run.CAPS[r.level],r.opts.limit)
 	# The optional governor already applies to all four cars. Scaling
 	# that limit by personality again makes even High lose to held gas.
-	var aim=minf(cap,Run.CAPS[r.level]*minf(1.,pace+variance))
+	var aim=minf(cap,Run.CAPS[r.level]*minf(1.,pace+variance+[0.,.008,.025][skill]))
 	if r.base<aim-1.95 or aim>=cap: gas=true
 	elif r.base>=aim: gas=false
 	var stuck=r.speed<.5 and (runway>3. or (lane!=target and space(field,r,target,true)>0.))

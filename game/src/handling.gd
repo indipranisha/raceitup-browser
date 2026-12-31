@@ -105,7 +105,7 @@ func dent(side,depth,amount):
 	revision+=1
 
 static func curve_rate(s,route):
-	return -sin(s/58.)*(6.+route*1.7)/(58.*58.)-sin(s/103.)*9./(103.*103.)
+	return Spec.curvature(s,route)
 
 static func crossfall(s,route):
 	return clampf(-curve_rate(s,route)*3.8,-.009,.009)

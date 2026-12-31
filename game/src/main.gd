@@ -40,6 +40,13 @@ var route = 0
 var active_slot=0
 var shuffle
 var random_session=false
+const CUP_ROUTES=[3,4,7]
+var cup_round=-1
+var cup_scores=[]
+var cup_counted=false
+var brake_lesson=false
+var lesson_done=false
+var goals_visible_until=0
 var drive_view=0
 var initial_clock=0
 const Shuffle=preload("shuffle.gd")
@@ -165,6 +172,7 @@ func home_preview(design,arriving):
 	ui.text("Drag to turn",529,502,222,40,19,WHITE,1,false)
 
 func home():
+	cup_round=-1
 	field=null
 	if is_instance_valid(world.mirror): world.mirror.free()
 	run = null
@@ -213,7 +221,19 @@ func show_shuffle():
 	var speed_label="Car speed   %d km/h"%opts.random_speed
 	if opts.limit<opts.random_speed: speed_label+="    •    Limited to %d km/h"%opts.limit
 	ui.text(speed_label,140,644,1000,44,22,"#a6c7e9")
-	ui.focus_first=ui.button("",37,36,72,66,home,NAVY,"back")
+	ui.button("",37,36,72,66,home,NAVY,"back")
+	ui.focus_first=ui.button("Drive now",1010,536,217,63,reveal_random,GREEN,"",23)
+	ui.button("Reroll",53,536,217,63,reroll_random,BLUE,"",22)
+
+func reveal_random():
+	if page!="shuffle": return
+	shuffle.elapsed=shuffle.END
+	shuffle.animate()
+
+func reroll_random():
+	if page!="shuffle": return
+	page="drive"
+	random_roam()
 
 func begin_random(slot,view,place,clock_tick):
 	if page!="shuffle": return
@@ -231,6 +251,7 @@ func toggle_sound():
 	home()
 
 func drive_menu():
+	cup_round=-1
 	mode = false
 	tier = profile.open_level()
 	suggest()
@@ -271,9 +292,21 @@ func maps():
 		ui.place(picture,x+7,y+7,148,84)
 		map_badge(card,i,x,y)
 		var cleared=data.stamps.has(Run.stamp(tier,i))
-		var status="Cleared!" if cleared else ("Selected" if route==i else "")
+		var bits=profile.medal_bits(tier,i)
+		var total=int(bool(bits&1))+int(bool(bits&2))+int(bool(bits&4))
+		var status=("%d/3 medals"%total if total else "Cleared!") if cleared else ("Selected" if route==i else "")
 		ui.text(status,x,y+143,162,24,15,GOLD if cleared else WHITE)
-	ui.text(Run.LEVELS[tier]+"     /     "+("Endless drive" if mode else "1 lap   •   "+km(opts.length_m))+"     /     "+Run.MAPS[route],140,518,1000,48,23)
+	var details=Run.LEVELS[tier]+"    /    "+("Endless drive" if mode else km(opts.length_m))+"    /    "+Run.MAPS[route]
+	if tier>=2:
+		var protected_drive=opts.slow or opts.assist
+		details+="    •    "+("Auto slow on" if protected_drive else "Manual braking")
+		ui.button("Auto slow   "+("ON" if protected_drive else "OFF"),75,590,284,63,toggle_slow,GREEN if protected_drive else BLUE,"",20).disabled=opts.assist
+	ui.text(details,64,505,1152,33,21)
+	var tip="Collect five in 60 seconds" if mode and opts.goals else "Explore at your own pace"
+	if not mode: tip=medal_target(tier,route)
+	if tier==2 and not opts.slow and not opts.assist: tip+="   •   Space / Stop to brake"
+	ui.text(tip,40,539,1200,32,18,"#a9f6ff")
+	if data.stamps.size()==35 and not mode: ui.button("Champion",970,31,228,60,champion,TEAL,"",20)
 	ui.focus_first = ui.button("Play",438,578,404,94,start,GREEN,"flag",43)
 	ui.button("Settings",941,592,225,65,settings,NAVY,"gear",21)
 
@@ -282,6 +315,18 @@ func map_badge(card,i,x,y):
 	if not await web_assets.wait_in_menu("tracks",card): return
 	ui.panel(x+105,y+43,50,50,"#0b111de8",8)
 	Collection.image(ui,i,x+107,y+45,46)
+
+func toggle_slow():
+	opts.slow=not opts.slow
+	profile.save()
+	maps()
+
+func medal_target(level,course):
+	var bits=profile.medal_bits(level,course)
+	if not (bits&1): return "Clean pass   •   Change lane and overtake without a bump"
+	if not (bits&2): return "Collector   •   Find %d items"%Run.item_target(opts.length_m)
+	if not (bits&4): return "Pace   •   Change lane and beat "+precise_clock(Run.target_ticks(level,opts.length_m))
+	return "All three medals earned   •   Race your best time"
 
 func choose_mode(v):
 	mode = v
@@ -298,15 +343,19 @@ func pick_map(i):
 	speak(Run.MAPS[i])
 	maps()
 
-func start_computer():
-	if web_assets.pending(self,["fleet","tracks"],start_computer): return
+func restart_computer():
+	start_computer(true)
+
+func start_computer(quick=false):
+	cup_counted=false
+	if web_assets.pending(self,["fleet","tracks"],start_computer.bind(quick)): return
 	field=race_menu.field(self)
 	active_slot=race_menu.slot
 	drive_view=int(opts.view)
 	mode=false
 	random_session=false
 	run=field.cars[0]
-	launch()
+	launch(quick)
 
 func start():
 	if web_assets.pending(self,["fleet","tracks"],start): return
@@ -319,11 +368,14 @@ func start():
 	run=Run.new(opts,drive_tier,route,mode,initial_clock,randi(),int(data.cars[active_slot].model))
 	launch()
 
-func launch():
+func launch(quick=false):
 	run.random_drive=random_session
 	run.opts.view=drive_view
 	if random_session: run.start=0
 	tutorial = [false,false,false]
+	brake_lesson=not field and not run.tour and run.level==2 and not run.opts.slow and not run.opts.assist and not run.cruising
+	lesson_done=false
+	goals_visible_until=0
 	if is_instance_valid(world.mirror): world.mirror.free()
 	var vp = SubViewport.new()
 	vp.size = Vector2i(490,132)
@@ -347,7 +399,7 @@ func launch():
 		make_hud()
 		pause()
 		return
-	if field:
+	if field and not quick:
 		screen("grid_intro",end_intro)
 		sound.paused=false
 		grid_intro=preload("grid_intro.gd").new()
@@ -399,7 +451,7 @@ func make_hud():
 	if field:
 		ui.panel(24,217,322,53,"#09152cf7",8)
 		hud.place=ui.text("",41,218,109,49,27,"#ffe34b",0)
-		hud.gap=ui.text("",145,218,183,49,18,WHITE,2)
+		hud.gap=ui.text("",126,218,209,49,15,WHITE,2)
 	if run.tour and not field:
 		hud.stars=ui.text("",192,59,106,32,18,GOLD,2)
 		hud.star=Collection.image(ui,Collection.Art.STAR,300,60,30)
@@ -429,7 +481,14 @@ func make_hud():
 		touch_button("boost",1115,466,100,78,"boost","")
 	hud.notice = ui.panel(434,218,412,118,"#0d244bed",30,4)
 	hud.message = ui.text("",435,220,410,112,45)
-	hud.skip = ui.button("Skip",545,357,190,62,skip_repair,BLUE)
+	hud.skip = ui.button("Hide" if field else "Rejoin",545,357,190,62,skip_repair,BLUE)
+	hud.nitro=ui.text("",465,544,350,36,18,"#ffda86")
+	hud.nitro.add_theme_constant_override("outline_size",6)
+	hud.nitro.add_theme_color_override("font_outline_color",Color(NAVY))
+	hud.proximity=ui.text("",357,198,566,32,17,"#ffda86")
+	hud.proximity.add_theme_constant_override("outline_size",6)
+	hud.proximity.add_theme_color_override("font_outline_color",Color(NAVY))
+	for pad in pads.values(): pad.visible=not opts.compact
 	hud.hint_back = ui.panel(347,142,586,49,"#11294bea",17)
 	hud.hint = ui.text("",349,142,582,49,19,WHITE)
 	update_hud(0)
@@ -464,7 +523,14 @@ func lights():
 	sound.fx("tap")
 
 func skip_repair():
-	if run.recovery<=180 and run.recovery>120: run.hidden = true
+	if not run or run.recovery>180 or run.recovery<=120: return
+	if field:
+		run.hidden=true
+	else:
+		# Execute the standard restoration tick (health, chassis, traffic)
+		# and release tick (shield, cruise) on the normal physics clock.
+		run.recovery=121
+		run.hidden=true
 
 func clear_controls():
 	keys.clear()
@@ -488,7 +554,7 @@ func drive_pointer(id,pos,released):
 		# Keep tracking across the gap between Go and the bolt.
 		if tracked: fingers[id]=""
 		for action in pads:
-			if pads[action].get_global_rect().has_point(pos):
+			if pads[action].visible and pads[action].get_global_rect().has_point(pos):
 				fingers[id]=action
 				tracked=true
 				break
@@ -644,6 +710,7 @@ func _physics_process(_dt):
 		if not field.cars[field.order.back()].finished:
 			field.step(false,false,0,false,false)
 			race_menu.refresh(field)
+			if cup_round>=0: race_menu.update_cup(field)
 		return
 	if page!="race": return
 	var turn = int(down("right",KEY_D,KEY_RIGHT))-int(down("left",KEY_A,KEY_LEFT))
@@ -652,6 +719,7 @@ func _physics_process(_dt):
 	var forward = bolt or down("forward",KEY_W,KEY_UP)
 	var controller=field if field else run
 	controller.step(forward,down("reverse",KEY_S,KEY_DOWN),turn,down("brake",KEY_SPACE),bolt or keys.has(KEY_SHIFT))
+	if brake_lesson and run.braking and run.speed>15 and down("brake",KEY_SPACE): lesson_done=true
 	if run.speed>0: tutorial[0]=true
 	if run.direction: tutorial[1]=true
 	if run.speed<0: tutorial[2]=true
@@ -672,6 +740,7 @@ func _physics_process(_dt):
 		sound.fx(event,run.gear,run)
 	run.events.clear()
 	if hint_time: hint_time += -1 if hint_time>0 else 1
+	if not field and run.hidden and run.recovery==120: run.recovery=1
 	if run.finished: results()
 
 func _process(dt):
@@ -714,7 +783,8 @@ func update_hud(dt):
 		hud.place.text="%d / %d"%[field.rank,field.SIZE]
 		var next=field.cars[field.order[1 if field.rank==1 else field.rank-2]]
 		var gap=absf(next.nose()-r.nose())
-		hud.gap.text=("Lead  " if field.rank==1 else "Gap  ")+"%.1f m"%gap
+		hud.gap.text="%s  %.1f m %s"%[field.NAMES[next.entrant],gap,"back" if field.rank==1 else "ahead"]
+		hud.gap.tooltip_text="Behind you" if field.rank==1 else "Ahead of you"
 		hud.time.text="%.2f km left"%(ceilf(maxf(0.,r.finish_m-r.progress_m())/10.)/100.)
 		if r.tour:
 			dash.tour=r.tour
@@ -751,6 +821,7 @@ func update_hud(dt):
 	else:
 		hud.hint.text = "W / Up  Go    A D / Arrows  Steer    S / Down  Back" if not tutorial[0] else ("A D / Left Right   Steer     •     Shift + W   Boost" if not tutorial[1] else "Shift + W   Boost     •     H   Horn     •     V   View")
 	hud.hint.visible = opts.hints and not r.recovery and not r.start and r.elapsed<240 and not tutorial[1]
+	driving_cues(r)
 	hud.hint_back.visible = hud.hint.visible
 	hud.frame.visible=r.opts.mirror
 	hud.mirror.visible=r.opts.mirror
@@ -760,6 +831,46 @@ func update_hud(dt):
 	hud.frame.position = hud.mirror.position-Vector2(7,7)
 	hud.frame.size = hud.mirror.size+Vector2(14,14)
 
+func driving_cues(r):
+	hud.nitro.text=""
+	hud.proximity.text=""
+	if r.start or r.recovery: return
+	if r.locked:
+		hud.nitro.text="Release Shift / boost" if r.fuel else "Empty  •  Release boost"
+	elif r.auto_braking: hud.nitro.text="Auto slow  •  Traffic ahead"
+	elif r.speed>=r.opts.limit: hud.nitro.text="Speed limit"
+	elif r.fuel==6000 and r.stats.nitro>0: hud.nitro.text="Nitrox ready"
+	var cue=""
+	if field:
+		var sides=[false,false]
+		for other in field.cars.slice(1):
+			if other.finished or other.recovery: continue
+			if absf(field.delta(r,other))<9. and absf(other.x-r.x)<5.:
+				sides[int(other.x>r.x)]=true
+		hud.proximity.text=("◀  Car left    " if sides[0] else "")+("    Car right  ▶" if sides[1] else "")
+		if r.finish_m-r.nose()>80.:
+			var lane=r.line_lane()
+			var dx=Run.LANES[lane]-r.x
+			var arrow="Hold" if absf(dx)<1.4 else ("Left" if dx<0 else "Right")
+			if absf(dx)>=1.4 and sides[int(dx>0)]: arrow="Wait for space"
+			cue="Lane %d  •  %s   /   Items %d of %d"%[lane+1,arrow,r.pickups.count,Run.item_target(r.finish_m)]
+	elif r.tour:
+		cue=r.tour.guidance(r.opts.junctions)
+	elif brake_lesson and r.elapsed<360:
+		cue="Good braking!  •  Accelerate when clear" if lesson_done else "Try braking  •  Space / Stop before traffic"
+	else:
+		cue=r.pass_hint()
+	if r.roam and not r.tour and r.opts.goals and not r.goal_hidden:
+		if r.goal_ended:
+			if not goals_visible_until: goals_visible_until=r.elapsed+300
+			if r.elapsed<goals_visible_until: hud.info.text="Goal complete!" if r.goal_won else "Try again in Pause"
+		elif r.goal_start>=0: hud.info.text="Collect 5   •   %d/5   •   %ds"%[r.pickups.count-r.goal_items,ceili((3600+r.goal_start-r.elapsed)/60.)]
+	if not field and r.clean_pass and not r.roam and not r.tour and hint_time==0:
+		hud.info.text="Clean pass earned"
+	if cue and (r.elapsed>100 or tutorial[0]):
+		hud.hint.text=cue
+		hud.hint.visible=opts.hints
+
 func pause():
 	world.mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	screen("pause",resume)
@@ -768,17 +879,29 @@ func pause():
 	var standing="Position %d / %d"%[field.rank,field.SIZE] if field else "%d near misses"%run.stats.passes
 	ui.text("%s   •   %s   •   Top %d km/h"%[km(run.progress_m()),standing,roundi(run.stats.peak)],531,31,692,54,21,"#a9f6ff",2)
 	ui.focus_first = ui.button("Resume",417,141,446,95,resume,GREEN,"resume",40)
-	ui.button("Restart",245,279,378,76,confirm.bind(start_computer if field else start),BLUE,"restart",29)
+	ui.button("Restart",245,279,378,76,confirm.bind(restart_computer if field else start),BLUE,"restart",29)
 	ui.button("Settings",656,279,378,76,settings,NAVY,"gear",29)
 	ui.button("Garage",245,389,378,76,confirm.bind(garage.open),TEAL,"car",29)
 	ui.button("Home",656,389,378,76,confirm.bind(home),NAVY,"home",29)
 	ui.button(("Mirror   " if ui.touch_controls else "M   Mirror   ")+("ON" if opts.mirror else "OFF"),245 if mode else 451,497,378,74,toggle_mirror,TEAL,"",24)
 	if mode: ui.button("Change route",656,497,378,74,confirm.bind(maps),BLUE,"map",26)
+	if run.roam and not run.tour and opts.goals:
+		ui.button("New goal",340,576,288,39,begin_goal,TEAL,"",17)
+		ui.button("Hide goal",652,576,288,39,hide_goal,BLUE,"",17)
 	if run.tour and not field: ui.text("%d / 10 places    •    %d / 30 stars    •    %d circuits    •    %d / 4 scenic passes"%[run.tour.seen.size(),run.tour.found.size(),run.tour.gates,run.tour.passes.size()],124,574,1032,44,20)
 	if ui.touch_controls:
 		ui.text("Hold Go to drive or the yellow bolt for Nitrox. Tap the camera to change view.",35,611,1210,56,22)
 	else:
 		ui.text("L   Lights     •     H   Horn     •     V   Camera     •     Space   Brake     •     Shift + W   Nitrox",35,611,1210,56,22)
+
+func begin_goal():
+	goals_visible_until=0
+	run.start_goal()
+	resume()
+
+func hide_goal():
+	run.goal_hidden=true
+	resume()
 
 func resume():
 	make_hud()
@@ -791,6 +914,9 @@ func confirm(action):
 	ui.button("Leave",661,350,380,88,leave.bind(action),RED)
 
 func leave(action):
+	# Results and the podium already committed their run. Ignore stale
+	# leave callbacks rather than submitting an empty race a second time.
+	if not run: return
 	if not profile.record(run).saved:
 		save_failed(finish_leave.bind(action))
 		return
@@ -801,7 +927,8 @@ func finish_leave(action):
 	select_recent()
 	run = null
 	world.mirror.free()
-	if action!=start and action!=start_computer:
+	if action!=start and action!=start_computer and action!=restart_computer:
+		cup_round=-1
 		if route==5: route=0
 		random_session=false
 		if action!=home: world.garage(data.cars[data.slot])
@@ -822,6 +949,13 @@ func results():
 func show_results(wins,earned):
 	select_recent()
 	var result = run.result()
+	var earned_bits=run.medals()
+	var remaining=Run.item_target(run.finish_m)-result.pickups
+	var pace_delta=result.time-Run.target_ticks(tier,run.finish_m)
+	var pace_tip="Change lanes" if not run.moved_lane else ""
+	if pace_delta>0:
+		if pace_tip: pace_tip+=" + "
+		pace_tip+="cut %.2f s"%(pace_delta/60.)
 	run = null
 	world.mirror.free()
 	screen("results",home)
@@ -842,20 +976,130 @@ func show_results(wins,earned):
 	ui.text("%d pts"%result.score,502,338,259,52,29,"#ffda86",0)
 	Collection.image(ui,route,784,337,53)
 	ui.text("%d collected"%result.pickups,845,338,270,52,24,WHITE,0)
-	ui.text("New personal best!" if wins else "Great driving!",502,408,354,63,26,"#56f2c2",0)
-	ui.button("Records",880,404,229,65,records,NAVY,"cup",22)
-	ui.focus_first = ui.button("Next map",475,551,330,90,advance,GREEN,"next",32)
+	var medals=["Clean pass" if earned_bits&1 else "Pass cleanly"]
+	medals.append("Collector" if earned_bits&2 else "%d more items"%remaining)
+	medals.append("Pace" if earned_bits&4 else pace_tip)
+	ui.text("  •  ".join(medals),502,390,620,34,17,GOLD,0)
+	ui.text(best_summary(),502,431,370,51,18,"#56f2c2",0)
+	ui.button("Best details" if wins else "Records",887,428,225,58,best_details if wins else records,NAVY,"cup",21)
+	if tier==1 and profile.count(1)==Run.COURSES.size():
+		ui.text("Cruiser   •   Space / Stop to brake",96,649,670,49,19,WHITE)
+		var slow_button=ui.button("",770,650,388,50,Callable(),TEAL,"",18)
+		slow_button.text="Auto slow   "+("ON" if opts.slow or opts.assist else "OFF")
+		slow_button.disabled=opts.assist
+		slow_button.pressed.connect(func():
+			opts.slow=not opts.slow
+			slow_button.text="Auto slow   "+("ON" if opts.slow else "OFF")
+			profile.save())
+	var finale=data.stamps.size()==35
+	ui.focus_first = ui.button("Podium" if finale else "Next map",475,551,330,90,champion if finale else advance,GREEN,"next",30)
 	ui.button("Again",147,560,273,75,start,BLUE)
 	ui.button("Home",861,560,273,75,home,NAVY)
 
+func best_summary():
+	if profile.improvements.is_empty(): return "Finish recorded"
+	if profile.improvements[0].change==null: return "First result saved"
+	return "%d new bests  •  See details"%profile.improvements.size() if profile.improvements.size()>1 else best_line(profile.improvements[0])
+
+func best_line(item):
+	var metric=item.metric
+	var labels={"peak":"Top speed","split":"500 m","passes":"Near misses","hits":"Fewest bumps","clean":"Clean distance","nitro":"Boost time","score":"Score","pickups":"Collected","time":"Finish time","metres":"Distance","average":"Avg speed"}
+	var name=labels.get(metric,metric)
+	if item.change==null: return name+"   •   First result"
+	if metric=="time" and item.change==0: return "Finish tie   •   Fewer bumps"
+	var unit=" s" if metric in ["time","split","nitro"] else " km/h" if metric in ["peak","average"] else " m" if metric in ["clean","metres"] else ""
+	var amount=item.change/60. if unit==" s" else item.change
+	return name+"   "+("%+.2f"%amount if unit else "%+d"%amount)+unit
+
+func best_details():
+	screen("improvements",records)
+	ui.heading("New personal bests",records)
+	for i in profile.improvements.size():
+		var x=88+565*(i%2)
+		var y=123+floori(i/2.)*77
+		ui.panel(x,y,540,65,NAVY,8)
+		ui.text(best_line(profile.improvements[i]),x+14,y,510,65,21,WHITE,0)
+	ui.button("Again",147,600,273,75,start,BLUE)
+	ui.button("Records",861,600,273,75,records,NAVY)
+	var finale=data.stamps.size()==35
+	ui.focus_first=ui.button("Podium" if finale else "Next map",475,600,330,75,champion if finale else advance,GREEN)
+
+func champion():
+	screen("champion",home)
+	ui.heading("Campaign complete",home)
+	ui.panel(112,124,1056,385,NAVY)
+	Collection.image(ui,Collection.Art.CUP,172,161,280)
+	ui.text("Champion",475,153,635,80,50,GOLD)
+	ui.text("35 stamps   •   %d / 105 medals"%profile.medal_total(),465,235,655,55,27)
+	ui.text("Champion Cup    /    3 races    /    High",459,322,665,48,22,"#a9f6ff")
+	ui.text("Rainbow Town   •   Snowcap Pass   •   Car World",450,375,680,50,19)
+	ui.text("Points by place   5 / 3 / 2 / 1    •    One session",447,425,688,42,17,"#a9f6ff")
+	ui.button("Medal hunt",119,554,303,83,hunt_medal,BLUE)
+	ui.focus_first=ui.button("Start cup",450,554,380,83,start_cup,GREEN,"cup",26)
+	ui.button("Replay",858,554,303,83,maps,BLUE)
+
+func hunt_medal():
+	for level in 5:
+		for course in Run.COURSES:
+			if profile.medal_bits(level,course)!=7:
+				tier=level
+				route=course
+				maps()
+				return
+	maps()
+
+func start_cup():
+	cup_scores=[0,0,0,0]
+	cup_round=0
+	race_menu.slot=data.slot
+	race_menu.length_m=2000
+	race_menu.skill=2
+	race_menu.day=1
+	tier=4
+	cup_start_round()
+
+func cup_start_round():
+	route=CUP_ROUTES[cup_round]
+	race_menu.seed_value=randi()
+	start_computer(cup_round>0)
+
+func cup_standings():
+	if not field.cars[field.order.back()].finished: return
+	if not cup_counted:
+		for id in 4: cup_scores[id]+=[5,3,2,1][field.place(id)-1]
+		cup_counted=true
+	screen("cup",home)
+	var last=cup_round==CUP_ROUTES.size()-1
+	ui.heading("Cup complete" if last else "Round %d / 3"%(cup_round+1),home)
+	var order=[0,1,2,3]
+	order.sort_custom(func(a,b): return cup_scores[a]>cup_scores[b])
+	for n in 4:
+		var id=order[n]
+		var y=136+99*n
+		ui.panel(222,y,836,83,NAVY,11)
+		var place=1
+		for score in cup_scores:
+			if score>cup_scores[id]: place+=1
+		ui.text("P%d    %s"%[place,field.NAMES[id]],254,y,439,83,28,GOLD if id==0 else WHITE,0)
+		ui.text("%d pts"%cup_scores[id],745,y,261,83,27,WHITE,2)
+	ui.button("Home",224,564,350,85,home,BLUE)
+	ui.focus_first=ui.button("New cup" if last else "Next race",610,564,445,85,start_cup if last else cup_next,GREEN)
+
+func cup_next():
+	cup_round+=1
+	cup_start_round()
+
 func advance():
+	if data.stamps.size()==35:
+		champion()
+		return
 	if profile.count(tier)==Run.COURSES.size():
 		tier = mini(4,tier+1)
 	suggest()
 	start()
 
 func settings():
-	if page not in ["settings","about","graphics","posters","remove_poster"]: prev_page=page
+	if page not in ["settings","about","graphics","posters","remove_poster","driving_aids"]: prev_page=page
 	screen("settings",settings_back)
 	ui.heading("Settings",settings_back)
 	ui.panel(50,112,1180,545,NAVY)
@@ -879,12 +1123,31 @@ func settings():
 	ui.button("Posters",85,488,214,46,open_posters,TEAL,"",19).disabled=run!=null
 	ui.text(Sound.SONGS[sound.track][0],310,489,258,46,17,"#aceeff")
 	ui.button("About",584,488,210,46,about,BLUE,"",20)
-	var auto_slow_required=(run.level if run else tier)<2
+	var auto_slow_required=(run.level if run else tier)<2 or opts.assist
 	ui.button("Auto slow    "+("ON" if opts.slow or auto_slow_required else "OFF"),439,555,355,70,toggle.bind("slow"),GREEN if opts.slow or auto_slow_required else BLUE,"",21).disabled=run!=null or auto_slow_required
 	ui.button("Skip track",841,476,338,56,func(): sound.skip(); settings(),BLUE)
 	ui.button("Graphics & voice",85,555,338,70,graphics,BLUE,"gear",21)
-	ui.text("Auto slow is always on in Levels 1 and 2.",436,626,360,28,15)
+	ui.text("Lane centring includes auto slow." if opts.assist else "Auto slow is always on in Levels 1 and 2.",436,626,360,28,15)
+	ui.button("Driving aids",897,30,290,60,driving_aids,TEAL,"",22)
 	ui.button("Done",841,555,338,70,settings_back,GREEN)
+
+func driving_aids():
+	screen("driving_aids",settings)
+	ui.heading("Driving aids",settings)
+	var names=["Junction help","Free Roam goals","Keyboard only"]
+	var details=["Tap toward a World Tour turn, even at higher levels.","Try a timed pickup challenge during a free drive.","Hide the on-screen pedals and steering buttons."]
+	for i in 3:
+		var key=["junctions","goals","compact"][i]
+		var y=162+125*i
+		ui.button(names[i]+("   ON" if opts[key] else "   OFF"),96,y,365,70,change_aid.bind(key),GREEN if opts[key] else BLUE,"",22)
+		ui.text(details[i],490,y,715,70,19,WHITE,0)
+	ui.focus_first=ui.button("Back",440,573,400,72,settings,GREEN)
+
+func change_aid(key):
+	opts[key]=not opts[key]
+	if run: run.opts[key]=opts[key]
+	driving_aids()
+
 func graphics():
 	screen("graphics",settings)
 	ui.heading("Graphics & voice",settings)
@@ -973,7 +1236,7 @@ func records():
 	ui.text(data.player+"   •   "+("Last drive" if show_last else "Personal bests"),143,87,607,32,20,"#a9deff",0,false)
 	var ids = data.records.keys()
 	if not ids:
-		ui.text("Finish a race or take a Free Roam drive!",100,240,1080,70,37)
+		ui.text("Try Solo or Free Roam to set a record here",100,240,1080,70,37)
 		ui.button("Drive",469,380,342,85,drive_menu,GREEN,"drive",35)
 		return
 	record_index = clampi(record_index,0,ids.size()-1)
@@ -1004,7 +1267,7 @@ func records():
 func clear_prompt():
 	screen("clear",records)
 	ui.heading("Clear your records?",records)
-	ui.text("Scores and collection progress will reset. Cars and stamps will stay.",78,205,1124,70,26)
+	ui.text("Solo and Free Roam records reset. Computer results, medals and stamps stay.",78,205,1124,70,26)
 	ui.button("Cancel",298,372,315,78,records,GREEN)
 	ui.button("Clear",661,372,315,78,clear_records,RED)
 

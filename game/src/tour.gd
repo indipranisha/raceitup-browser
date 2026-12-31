@@ -99,6 +99,47 @@ func ahead_on_road(metres,offset):
 		direction=1.
 	return radial(a+direction*metres/(ring+offset))*(ring+offset)
 
+# Choose an objective on the current road first, then the next junction
+# that leads to an undiscovered connector star or the other ring.
+func guidance(assisted):
+	if crossing: return "Follow the crossing to the next road"
+	if found.size()==30 and passes.size()==4: return "All stars and passes!   •   Gates %d / 10"%next_gate
+	var outer=lane(pos)==R
+	var a=angle(pos)
+	var radius=pos.length()
+	var nearest=INF
+	var target=-1
+	for i in 10:
+		var id=i*3+(0 if outer else 1)
+		if found.has(id): continue
+		var ahead=fposmod(angle(stars[id])-a,TAU)*radius
+		if ahead<nearest:
+			nearest=ahead
+			target=i
+	if target>=0:
+		var side="Inside lane" if outer else "Move right of centre"
+		return "%s star  •  %d m  •  %s"%[NAMES[target],roundi(nearest),side]
+	var need_ring=false
+	for i in 10:
+		if not found.has(i*3+(1 if outer else 0)): need_ring=true
+	var direction="left" if outer else "right"
+	var action="Tap" if assisted else "Hold"
+	var next_turn=INF
+	var label="Crossing"
+	for i in 10:
+		var link=(i+.5)*STEP
+		var dist=fposmod(link-a,TAU)*radius
+		if dist<next_turn and (not found.has(i*3+2) or need_ring):
+			label="Crossing"
+			next_turn=dist
+		if i in PASSES and not passes.has(i):
+			var scenic=fposmod((i+PASS_OFFSET)*STEP-a,TAU)*radius
+			if scenic<next_turn:
+				next_turn=scenic
+				label="Scenic pass"
+	if next_turn<16.: return "%s %s now  •  %s"%[action,direction,label]
+	return "%s in %d m  •  %s %s at turn"%[label,roundi(next_turn),action,direction]
+
 func announce(text):
 	message=text
 	notice=110
@@ -170,7 +211,7 @@ func drive(r,dz,turn):
 	var ahead=angle_difference(a,link)*radius
 	var inward_turn=-1 if target==R else 1
 	if dz<0: crossing=false
-	if not crossing and (r.level<2 or r.opts.assist) and dz>0 and turn==inward_turn and direction>0 and absf(gap)<6 and ahead>=-2 and ahead<16:
+	if not crossing and r.opts.get("junctions",true) and dz>0 and turn==inward_turn and direction>0 and absf(gap)<7.75 and ahead>=-2 and ahead<16:
 		crossing=true
 		link_angle=link
 		destination=INNER if target==R else R

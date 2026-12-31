@@ -4,6 +4,14 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.10.5 · Racing lines and Champion Cup
+
+Follow the pickup trail through bends, watch rivals change lanes and challenge the same grid again without waiting for the lineup. Completed computer races now count toward Collection.
+
+Earn optional Solo medals, open the Champion Cup after all 35 stamps, try a timed Free Roam challenge or follow the World Tour star guide. Existing stamps stay unlocked.
+
+[Release notes](docs/Release-0.10.5.md) · [Gameplay checks](GAMEPLAY.md)
+
 ## 0.10.4 · Save recovery and stability
 
 - When a profile is damaged, RaceItUp rebuilds it from the last valid backup and keeps both the backup and damaged file. If repair fails, the recovered profile opens read-only.
@@ -55,7 +63,7 @@
 
 ## New in 0.9.8 · Four-car races
 
-You and three computer drivers line up side by side, one car per lane. A 6.4-second montage shows those four cars arriving on your chosen map before every countdown, including restarts and rematches. Select **Skip** or press **Space**, **Enter** or **Esc** to go straight to the countdown. Reduced motion uses a short, steady shot. Four-car races have their own records. The [0.9.7 benchmark](docs/Computer-Race-Calibration.md) applies to the previous five-car format.
+You and three computer drivers line up side by side, one car per lane. A 6.4-second montage shows those four cars arriving on your chosen map before the first countdown. Restarts and rematches go directly to the countdown. Select **Skip** or press **Space**, **Enter** or **Esc** to go straight to the countdown. Reduced motion uses a short, steady shot. Four-car races have their own records. The [0.9.7 benchmark](docs/Computer-Race-Calibration.md) applies to the previous five-car format.
 
 ![Four cars arriving at the Candy Circuit starting line](docs/four-car-arrival.png)
 
