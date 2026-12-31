@@ -24,5 +24,5 @@ void fragment(){
 	float billow=.51*noise(q)+.28*noise(turn*q-age)+.15*noise(turn*turn*q)+.06*noise(q*9.);
 	float envelope=1.-smoothstep(.12,1.,length(p)+.46*(.47-billow));
 	ALBEDO=light_tint*(.55+.34*billow+.24*(1.-UV.y));
-	ALPHA=envelope*smoothstep(.16,.84,billow)*smoothstep(0.,.13,age)*(1.-smoothstep(.2,1.,age))*.71;
+	ALPHA=envelope*smoothstep(.16,.84,billow)*smoothstep(0.,.13,age)*(1.-smoothstep(.2,1.,age))*.49;
 }

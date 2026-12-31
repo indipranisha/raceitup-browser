@@ -4,7 +4,9 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
-## 0.10.5 · Racing lines and Champion Cup
+## 0.10.5 · Cinematic starts, racing lines and Champion Cup
+
+The six-shot opening uses the cars and lighting from your race. Skip to the countdown or choose Reduced motion for a shorter, steady view.
 
 Follow the pickup trail through bends, watch rivals change lanes and challenge the same grid again without waiting for the lineup. Completed computer races now count toward Collection.
 
@@ -63,7 +65,7 @@ Earn optional Solo medals, open the Champion Cup after all 35 stamps, try a time
 
 ## New in 0.9.8 · Four-car races
 
-You and three computer drivers line up side by side, one car per lane. A 6.4-second montage shows those four cars arriving on your chosen map before the first countdown. Restarts and rematches go directly to the countdown. Select **Skip** or press **Space**, **Enter** or **Esc** to go straight to the countdown. Reduced motion uses a short, steady shot. Four-car races have their own records. The [0.9.7 benchmark](docs/Computer-Race-Calibration.md) applies to the previous five-car format.
+You and three computer drivers line up side by side, one car per lane. A 6.4-second cinematic follows your front wheel, sweeps over the four cars and drops into chase view on your chosen map. Restarts and rematches go directly to the countdown. Select **Skip** or press **Space**, **Enter** or **Esc** to go straight to the countdown. Reduced motion uses a short, steady shot. Four-car races have their own records. The [0.9.7 benchmark](docs/Computer-Race-Calibration.md) applies to the previous five-car format.
 
 ![Four cars arriving at the Candy Circuit starting line](docs/four-car-arrival.png)
 

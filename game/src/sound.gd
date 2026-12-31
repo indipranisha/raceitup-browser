@@ -31,6 +31,7 @@ var track = -1
 var beat = 0
 var remaining = 0.0
 var paused = false
+var grid_mix=false
 # Garage order. Each model has a different recorded engine. The WAV suffixes
 # select the body, load and mechanical detail edits of that recording.
 # See assets/Engine-Recordings.txt for the source vehicles and credits.
@@ -261,7 +262,7 @@ func _process(dt):
 		AudioServer.set_bus_mute(0,prefs.mute)
 		old_mute=prefs.mute
 	if growl_length>0: update_growl(dt)
-	if paused or prefs.mute or not prefs.music: return
+	if grid_mix or paused or prefs.mute or not prefs.music: return
 	blend=minf(3.0,blend+dt)
 	if blend<3.0 and fading_track>=0:
 		fading_wait-=dt
@@ -406,8 +407,10 @@ func update_growl(dt):
 	var rise=GROWL_RISE[vehicle]
 	var throttle=smoothstep(0.,rise,t)*(1.-smoothstep(rise,.69,t))
 	var rev=smoothstep(0.,rise,t)*(1.-smoothstep(rise,.95,t))
-	set_revs(lerpf(950.,GROWL_PEAK[vehicle],rev))
-	var envelope=smoothstep(0.,.055,t)*(1.-smoothstep(.61,1.,t))
+	# On the grid the cars are moving. Hold revs until the next cut.
+	var peak=GROWL_PEAK[vehicle]*(1.24 if grid_mix else 1.)
+	set_revs(lerpf(1350. if grid_mix else 950.,peak,rev))
+	var envelope=smoothstep(0.,.055,t)*(1.-smoothstep(.83 if grid_mix else .61,1.,t))
 	var db=linear_to_db(maxf(.0001,envelope*prefs.sound/100.))+TRIM_DB[vehicle]
 	engine.volume_db=db-17.+4.*rev
 	load_motor.volume_db=db-32.+10.*throttle

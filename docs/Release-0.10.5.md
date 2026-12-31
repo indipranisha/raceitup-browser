@@ -1,5 +1,9 @@
 # RaceItUp 0.10.5
 
+## Cinematic starts
+
+Six camera shots introduce the four cars on your starting grid. The 6.4-second sequence uses live lighting, motion effects and engine cues. Skip goes straight to the countdown. Reduced motion uses a steady 1.65-second view. Rematches and restarts keep the quick start.
+
 ## Racing and rewards
 
 - All four cars benefit from following the marked racing line. Rivals seek passing lanes. The gap names the nearest rival ahead or the pursuer when you lead.

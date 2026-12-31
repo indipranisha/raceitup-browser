@@ -1,4 +1,5 @@
 shader_type sky;
+uniform bool grid=false;
 uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 uniform float phase=1.0;
 uniform float rotation=0.0;
@@ -28,5 +29,15 @@ void sky(){
 		COLOR+=smoothstep(0.03,0.15,EYEDIR.y)*(1.0-daylight)*step(0.94,noise)*(1.0-smoothstep(0.02,0.19,length(fract(tiles)-0.5)));
 	} else if(AT_CUBEMAP_PASS) {
 		COLOR+=min(raw,vec3(5.0))*0.4;
+	}
+	if(grid){
+		float horizon=exp(-max(0.,EYEDIR.y)*5.);
+		vec3 light_dir=normalize(vec3(-.27,.11,.95));
+		float distance_to_light=length(EYEDIR-light_dir);
+		float halo=exp(-3.7*distance_to_light);
+		vec3 warm=mix(vec3(.035,.135,.245),vec3(.98,.36,.12),horizon);
+		vec3 cloud=mix(warm,sky*vec3(1.,.72,.58),.23);
+		vec3 disc=vec3(1.,.57,.24)*(halo*.56+2.*(1.-smoothstep(.035,.038,distance_to_light)));
+		COLOR=mix(COLOR+vec3(.01,.053,.1)*horizon,cloud+disc,daylight);
 	}
 }

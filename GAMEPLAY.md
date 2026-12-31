@@ -4,6 +4,8 @@ This browser build is based on 35990926d6daa93c0826f6b1d2c72e14e6d7c817. Open ga
 
 ## What to try
 
+- **Cinematic start.** Start a new computer race. The six shots use the live starting grid. Skip during the wheel close-up, then test the short version with Reduced motion enabled. The race clock and cars wait for the countdown.
+
 - **Race Against Computer.** Start with Candy Circuit, High, 2 km. Read the indicated lane from left to right, follow the item chains and wait for space when another car is beside you. The marked line starts after the opening pair of items. All four cars lose some exit speed when running wide. The effect is smallest on Low, largest on High. Use short Nitrox bursts and release Shift before boosting again. Rematch keeps the grid and goes directly to the countdown.
 - **Solo Race.** Finish to keep your stamp, with assistance if you wish. Earn up to three medals for each map and level. Make a clean overtake after changing lanes, collect at least five items per kilometre or change lanes and beat the displayed pace target. Medals accumulate across drives. Once you have all 35 stamps, open the podium for Medal Hunt, replay or a three-race Champion Cup. The cup uses High difficulty and Champion speed. Standings are for the current session. Each finish still goes into Race records.
 - **Free Roam.** Take a 60-second challenge, then use Pause to start another or hide it. Try the Rejoin button after a crash. Computer races retain their fixed repair duration and offer Hide. Random Free Roam adds Drive now and Reroll.
