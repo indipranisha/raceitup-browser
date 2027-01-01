@@ -76,15 +76,17 @@ func line_index():
 	return maxi(2,floori((distance+45.)/Pickups.SPACING))
 
 func line_lane():
-	return Pickups.line_lane(route,line_index())
+	return pickups.exit_lane(route,line_index())
 
 # All four cars pay the same cornering cost away from the marked exit.
 # Ramp through each bend and leave a transition before the next chain.
 func line_factor():
 	if not line_drag or distance<200. or finish_m-nose()<18.: return 1.
 	var cell=floori(distance/Pickups.SPACING)
-	var lateral=absf(x-LANES[Pickups.line_lane(route,cell)])
-	var wide=smoothstep(1.35,5.0,lateral)
+	var lateral=absf(x-LANES[pickups.exit_lane(route,cell)])
+	# Missing the marked exit costs the same in every other lane.
+	# A driver on the outside must not pay extra for a second lane.
+	var wide=smoothstep(1.35,3.35,lateral)
 	var phase=fposmod(distance,100.)
 	return 1.-line_drag*wide*smoothstep(0.,40.,phase)*(1.-smoothstep(78.,100.,phase))
 

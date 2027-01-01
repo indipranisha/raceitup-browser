@@ -79,7 +79,7 @@ a { color: #b8e9ff }
 .game-input:focus { opacity: 1; z-index: 1; color: #09152c; background: white }
 #message { white-space: pre-wrap; overflow-wrap: anywhere }
 #rotate { display: none }
-#save-warning {
+#save-warning, #graphics-warning {
   position: fixed;
   top: max(6px, env(safe-area-inset-top));
   left: 50%;
@@ -92,7 +92,16 @@ a { color: #b8e9ff }
   font-size: 15px;
   border-radius: 12px;
 }
-#save-warning button { padding: 5px 12px; margin-left: 8px; font-size: 15px }
+#save-warning button, #graphics-warning button { padding: 5px 12px; margin-left: 8px; font-size: 15px }
+#graphics-warning {
+  z-index: 3;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-height: 90%;
+  overflow: auto;
+}
+#graphics-warning p { margin: 8px auto 14px }
 @media (max-height: 440px) {
   .launch { gap: 10px; padding: 12px; font-size: 15px }
   h1 { width: min(100%, 284px) }
@@ -111,20 +120,6 @@ a { color: #b8e9ff }
     color: #c5e3f4;
   }
   #loading ~ #rotate { display: none }
-#save-warning {
-  position: fixed;
-  top: max(6px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(94vw, 540px);
-  background: #09152c;
-  padding: 10px;
-  color: #ffe34b;
-  text-align: center;
-  font-size: 15px;
-  border-radius: 12px;
-}
-#save-warning button { padding: 5px 12px; margin-left: 8px; font-size: 15px }
 }
 </style>
 </head>
@@ -145,6 +140,10 @@ a { color: #b8e9ff }
 <div id="save-warning" role="alert" hidden>
   <span></span><button type="button">Dismiss</button>
 </div>
+<section id="graphics-warning" role="alertdialog" aria-modal="false" aria-labelledby="graphics-text" hidden>
+  <p id="graphics-text"></p>
+  <button type="button">Reload game</button>
+</section>
 <div id="rotate">Turn your phone sideways for a wider view.</div>
 <script>
 // All URLs and byte counts come from the current export.
@@ -185,12 +184,54 @@ const start = document.getElementById('start');
 const message = document.getElementById('message');
 const bar = document.getElementById('progress');
 
+// Keep a recovery action outside WebGL. The engine cannot redraw its own
+// menu after the browser discards graphics resources while backgrounded.
+const graphicsWarning = document.getElementById('graphics-warning');
+const gameCanvas = document.getElementById('canvas');
+const reloadGame = graphicsWarning.querySelector('button');
+reloadGame.onclick = () => location.reload();
+let stalled = 0;
+let graphicsLost = false;
+let starting = false;
+let pauseForGraphicsLoss;
+function showRecovery(reason) {
+  clearTimeout(stalled);
+  graphicsWarning.querySelector('p').textContent = reason +
+    ' Reload to return to your last save. Unsaved progress may be lost.';
+  graphicsWarning.hidden = false;
+  if (graphicsLost) reloadGame.focus();
+}
+function watchStartup() {
+  if (!starting || graphicsLost) return;
+  clearTimeout(stalled);
+  stalled = setTimeout(() => {
+    if (!graphicsLost) showRecovery('The game is taking longer than expected. You can wait or reload.');
+  }, 90000);
+}
+function finishStartup() {
+  starting = false;
+  clearTimeout(stalled);
+  if (graphicsLost) return false;
+  graphicsWarning.hidden = true;
+  return true;
+}
+gameCanvas.addEventListener('webglcontextlost', event => {
+  // Replace the pinned Godot loader's blocking alert with the recovery action.
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  graphicsLost = true;
+  showRecovery('The browser stopped the game graphics. Close other tabs if memory is low.');
+  // Release held controls and request a save when the engine is still responsive.
+  if (pauseForGraphicsLoss) pauseForGraphicsLoss();
+}, {once:true});
+
 // Mobile browsers can suspend a visible tab without sending a blur to Godot.
 window.raceitupLifecycle = {
   watchPage(notify) {
     const portrait = matchMedia('(orientation: portrait)');
     const rotate = () => notify('rotate');
     const hidden = () => notify('hidden');
+    pauseForGraphicsLoss = hidden;
     const visibility = () => notify(document.hidden ? 'hidden' : 'visible');
     if (portrait.addEventListener) portrait.addEventListener('change', rotate);
     else portrait.addListener(rotate);
@@ -198,6 +239,7 @@ window.raceitupLifecycle = {
     window.addEventListener('pagehide', hidden);
     window.addEventListener('pageshow', visibility);
     return { remove() {
+      if (pauseForGraphicsLoss === hidden) pauseForGraphicsLoss = null;
       if (portrait.removeEventListener) portrait.removeEventListener('change', rotate);
       else portrait.removeListener(rotate);
       document.removeEventListener('visibilitychange', visibility);
@@ -307,12 +349,16 @@ async function loadExtra(name, cache) {
 
 start.addEventListener('click', async () => {
   start.disabled = true;
+  starting = true;
+  watchStartup();
   bar.hidden = false;
   message.textContent = 'Loading the game…';
   try {
     let packBytes = 0, engineBytes = 0;
     function update() {
-      bar.value = packBytes + engineBytes;
+      const bytes = packBytes + engineBytes;
+      if (bytes > bar.value && !graphicsLost) watchStartup();
+      bar.value = bytes;
       if (bar.value === bar.max) message.textContent = 'Starting the game…';
     }
 
@@ -331,9 +377,11 @@ start.addEventListener('click', async () => {
     loadExtra('fleet');
     loadExtra('tracks');
     await engine.start({args: ['--main-pack', 'index.pck', ...config.args]});
+    if (!finishStartup()) return;
     document.getElementById('loading').remove();
     document.getElementById('canvas').focus();
   } catch (error) {
+    if (!finishStartup()) return;
     message.textContent = 'Could not load the game. Check your connection and WebGL 2 support.\n' + error;
     start.disabled = false;
     start.textContent = 'Reload';

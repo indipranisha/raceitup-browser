@@ -126,7 +126,28 @@ func full_drive(route):
 		check(f.cars[f.order[i-1]].finish_us<=f.cars[f.order[i]].finish_us,"finish order")
 	check(r.pickups.count<=(26 if route==5 else 10),"one claim per slot")
 
+func marked_exits():
+	for route in 8:
+		var left=race(route,6630)
+		var right=race(route,6631)
+		var same=race(route,6630)
+		for cell in range(2,9):
+			var lane=left.cars[0].pickups.exit_lane(route,cell)
+			check(lane+right.cars[0].pickups.exit_lane(route,cell)==3,"mirror the exit chain")
+			check(same.cars[0].pickups.placement(cell,route)==left.cars[0].pickups.placement(cell,route),"same pickups on rematch")
+			for r in left.cars:
+				r.distance=cell*100.+50.
+				check(r.line_lane()==lane and r.pickups.placement(cell,route).x==Run.LANES[lane],"matching pickups, HUD and rival targets")
+				for i in 4:
+					r.x=Run.LANES[i]
+					var expected=1. if i==lane else 1.-r.line_drag
+					check(is_equal_approx(r.line_factor(),expected),"same exit rule for every driver and lane")
+		var solo=Run.new(Profile.DEFAULTS.duplicate(),4,route,false,9000,6630)
+		solo.distance=250.
+		check(not solo.pickups.racing and solo.line_factor()==1.,"Solo pace unaffected")
+
 func _initialize():
+	marked_exits()
 	fairness_test()
 	pack_contact_test()
 	pass_cue_test()

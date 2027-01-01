@@ -27,7 +27,7 @@ func placement(index,route):
 		lanes[i]=lanes[j]
 		lanes[j]=temp
 	random.seed=hash([seed_value,route,index])
-	var lane=line_lane(route,index) if racing and index>=2 else lanes[slot]
+	var lane=exit_lane(route,index) if racing and index>=2 else lanes[slot]
 	return Vector2(lane*3.5-5.25,index*SPACING+random.randf_range(42.,82.))
 
 # Entry pairs give a driver time to settle after a pass. The following
@@ -41,6 +41,12 @@ const CHAIN=[3,4,2,3,4,3,2,3]
 static func line_lane(route,index):
 	var line=LINES[route]
 	return line[floori(maxi(0,index-2)/float(CHAIN[route]))%line.size()]
+
+# Mirror the line for half the seeds. All four cars and the HUD use
+# the same side, including when the player rematches the original grid.
+func exit_lane(route,index):
+	var lane=line_lane(route,index)
+	return 3-lane if seed_value & 1 else lane
 
 func refresh(r):
 	var progress = r.path if r.tour and r.entrant<0 else r.distance

@@ -60,7 +60,7 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	for i in SIZE:
 		var lane=grid.find(i)
 		var r=Run.new(opts,tier,route,false,clock_tick,seed_value,model if i==0 else pool[i-1],i)
-		r.line_drag=[.035,.085,.155][difficulty]
+		r.line_drag=[.014,.022,.033][difficulty]
 		cars.append(r)
 		if r.tour: r.finish_m=LAP
 		if i:

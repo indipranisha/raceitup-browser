@@ -66,6 +66,8 @@ func set_course(tier,metres):
 	var distance=roundi(metres)
 	if PACE_TRIM.has(distance):
 		pace+=(PACE_TRIM[distance][skill][tier]+FOUR_CAR_TRIM[distance][skill])*.001
+		# Account for the time drivers spend away from the marked exit.
+		pace+=[-.0065,-.0195,-.041][skill]
 
 func reset_lane(index):
 	lane=index
