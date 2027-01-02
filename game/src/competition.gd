@@ -56,11 +56,14 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 	shuffle(pool,rng)
 	var styles=range(4)
 	shuffle(styles,rng)
+	# The field can be cautious or quick. Draw once before the countdown,
+	# independently of the player, and keep each rival's driving style.
+	var field_pace=rng.randf_range(-.052,.100) if difficulty==2 else 0.
 	# The preview lists lanes from the left shoulder to the right.
 	for i in SIZE:
 		var lane=grid.find(i)
 		var r=Run.new(opts,tier,route,false,clock_tick,seed_value,model if i==0 else pool[i-1],i)
-		r.line_drag=[.035,.085,.155][difficulty]
+		r.line_drag=[.014,.022,.044][difficulty]
 		cars.append(r)
 		if r.tour: r.finish_m=LAP
 		if i:
@@ -68,6 +71,7 @@ func _init(opts,tier,route,clock_tick,seed_value,model,skill,daylight,visuals=tr
 			r.cruising=false
 			brains.append(Driver.new(seed_value^(i*76543),difficulty,styles[i-1],lane))
 			brains[i].set_course(tier,r.finish_m)
+			brains[i].pace+=field_pace
 		r.x=Run.LANES[lane]
 		r.forming=i!=0
 		r.last_safe=r.x

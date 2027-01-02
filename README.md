@@ -4,6 +4,14 @@
 
 [Play RaceItUp in your browser](https://raceitup.prateekdubey.in/run/)
 
+## 0.11.0 · Fairer racing lines
+
+In computer races, the marked route can start on either side of the road. The same pickup chain guides every driver and stays in place for a rematch. Missing a marked exit costs less speed, with the same penalty in each other lane. Opponents choose their pace before the start.
+
+If the browser loses graphics or startup stops progressing, you can reload the game from the recovery message. A slow launch can still finish while you wait. Reloading returns to the last save and may lose unsaved progress. Avoid clearing site data.
+
+[Release notes](docs/Release-0.11.0.md)
+
 ## 0.10.5 · Cinematic starts, racing lines and Champion Cup
 
 The six-shot opening uses the cars and lighting from your race. Skip to the countdown or choose Reduced motion for a shorter, steady view.

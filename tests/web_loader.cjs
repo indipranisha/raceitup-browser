@@ -48,7 +48,7 @@ const read = () => ctx.readPack('index',()=>{},'reload');
   };
   const label = {}, dismiss = {};
   const warning = {hidden:true, querySelector: name => name === 'span' ? label : dismiss};
-  const env = {window:listen, config:{}, matchMedia:()=>media, document:{...listen,
+  const env = {window:listen, pauseForGraphicsLoss:null, config:{}, matchMedia:()=>media, document:{...listen,
     getElementById:id => {assert.equal(id,'save-warning'); return warning;}}};
   vm.runInNewContext(html.slice(html.indexOf('window.raceitupLifecycle ='),html.indexOf('// A pack is ready')),env);
   const seen = [];
@@ -60,7 +60,10 @@ const read = () => ctx.readPack('index',()=>{},'reload');
   env.document.hidden = false;
   events.get('pageshow')();
   assert.deepEqual(seen, ['rotate','hidden','hidden','visible']);
+  env.pauseForGraphicsLoss();
+  assert.equal(seen.at(-1), 'hidden');
   watcher.remove();
+  assert.equal(env.pauseForGraphicsLoss, null);
   assert.equal(events.size, 0);
   env.config.onPrint('IndexedDB not available: test');
   assert.equal(warning.hidden, false);
@@ -71,4 +74,44 @@ const read = () => ctx.readPack('index',()=>{},'reload');
   assert.equal(warning.hidden, false);
   assert.match(label.textContent, /unsaved/);
   console.log('PASS lifecycle, listener cleanup and storage warnings');
+}
+
+// Simulate a slow launch and a discarded WebGL context. Only a deliberate
+// click can reload the page, including when startup and context loss race.
+{
+  let timer, loss, reloads = 0, pauses = 0;
+  const button = {focus() {}}, label = {};
+  const panel = {hidden:true, querySelector:tag=>tag==='p'?label:button};
+  const canvas = {addEventListener(name,fn) { assert.equal(name,'webglcontextlost'); loss=fn; }};
+  const env = {
+    document:{getElementById:id=>id==='canvas'?canvas:panel},
+    location:{reload:()=>reloads++},
+    setTimeout(fn,ms){assert.equal(ms,90000); timer=fn;return 1;},
+    clearTimeout(){timer=null;}
+  };
+  vm.runInNewContext(html.slice(html.indexOf('const graphicsWarning'),html.indexOf('// Mobile browsers can suspend')), env);
+  vm.runInNewContext('starting = true', env);
+  env.watchStartup();
+  timer();
+  assert.equal(panel.hidden,false);
+  assert.match(label.textContent,/wait/);
+  assert.equal(env.finishStartup(),true);
+  assert.equal(panel.hidden,true);
+  vm.runInNewContext('pauseForGraphicsLoss = onPause',Object.assign(env,{onPause:()=>pauses++}));
+  env.watchStartup();
+  assert.equal(timer,null, 'late progress after startup');
+  vm.runInNewContext('starting = true', env);
+  env.watchStartup();
+  let blocked = false;
+  loss({preventDefault(){},stopImmediatePropagation(){blocked=true;}});
+  assert.equal(blocked,true);
+  assert.equal(pauses,1);
+  assert.equal(timer,null);
+  assert.equal(env.finishStartup(),false);
+  assert.equal(panel.hidden,false);
+  assert.match(label.textContent,/last save/);
+  assert.equal(reloads,0);
+  button.onclick();
+  assert.equal(reloads,1);
+  console.log('PASS stalled startup, late success and WebGL loss recovery');
 }
