@@ -25,6 +25,7 @@ var keyboard_drive=false
 var world = World.new()
 var ui = UI.new()
 var sound = Sound.new()
+var jamendo = preload("jamendo_catalog.gd").new()
 var profile
 var updates=preload("update_menu.gd").new()
 var data
@@ -93,6 +94,8 @@ func _ready():
 	world.configure(opts.graphics)
 	add_child(ui)
 	add_child(sound)
+	add_child(jamendo)
+	jamendo.changed.connect(refresh_jamendo)
 	sound.setup(opts,data.queue)
 	ui.on_press = func(): sound.fx("tap")
 	garage = preload("garage.gd").new()
@@ -122,6 +125,7 @@ func suggest():
 	route = 0
 
 func screen(name,go_back=Callable()):
+	if page=="jamendo" and name!="jamendo": jamendo.cancel()
 	rotating=-1
 	if is_instance_valid(arrival): arrival.finish()
 	arrival=null
@@ -1099,7 +1103,7 @@ func advance():
 	start()
 
 func settings():
-	if page not in ["settings","about","graphics","posters","remove_poster","driving_aids"]: prev_page=page
+	if page not in ["settings","about","graphics","posters","remove_poster","driving_aids","jamendo"]: prev_page=page
 	screen("settings",settings_back)
 	ui.heading("Settings",settings_back)
 	ui.panel(50,112,1180,545,NAVY)
@@ -1130,6 +1134,27 @@ func settings():
 	ui.text("Lane centring includes auto slow." if opts.assist else "Auto slow is always on in Levels 1 and 2.",436,626,360,28,15)
 	ui.button("Driving aids",897,30,290,60,driving_aids,TEAL,"",22)
 	ui.button("Done",841,555,338,70,settings_back,GREEN)
+	ui.button("Jamendo catalog",85,665,338,43,jamendo_screen,TEAL,"",20)
+
+func refresh_jamendo():
+	if page=="jamendo": jamendo_screen()
+
+func jamendo_screen():
+	screen("jamendo",settings)
+	ui.heading("Jamendo catalog",settings)
+	ui.panel(50,112,1180,545,NAVY)
+	ui.text("Explore music on Jamendo. The game keeps playing its built-in soundtrack.",82,132,1116,44,23,WHITE,0)
+	ui.text("Catalog metadata supplied by Jamendo.",82,181,650,31,18,WHITE,0)
+	ui.select("Genre",jamendo.GENRES,jamendo.GENRES.find(jamendo.genre),556,181,300,func(i): jamendo.genre=jamendo.GENRES[i]).disabled=jamendo.busy
+	ui.button("Browse",887,215,310,50,jamendo.browse,TEAL,"",21).disabled=jamendo.busy
+	ui.text(jamendo.status,82,277,1116,43,19,"#aceeff",0)
+	for i in jamendo.tracks.size():
+		var item=jamendo.tracks[i]
+		var y=325+i*53
+		ui.text(item.name+" — "+item.artist,82,y,650,44,20,WHITE,0)
+		ui.text(jamendo.license_label(item.license_url),739,y,187,44,15,"#aceeff",0)
+		ui.button("Open on Jamendo",932,y,265,44,jamendo.open_track.bind(item.id),BLUE,"",18)
+	ui.button("Back",887,602,310,45,settings,GREEN,"",21)
 
 func driving_aids():
 	screen("driving_aids",settings)
