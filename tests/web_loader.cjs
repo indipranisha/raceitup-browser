@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const {webcrypto:crypto, createHash} = require('node:crypto');
 const html = fs.readFileSync('dist/run/index.html','utf8');
-assert.doesNotMatch(html, /pulse\.php|<script[^>]*src=["'](?:https?:)?\/\//i);
+assert.doesNotMatch(html, /<script[^>]*src=["'](?:https?:)?\/\//i);
+assert.match(html, /connect-src 'self' blob: https:\/\/prateekdubey\.in\/pulse\.php;/);
 assert.match(html, /connect-src 'self' blob:/);
 assert.match(html, /name="referrer" content="no-referrer"/);
 const bytes = Uint8Array.of(5,1,3,9);
@@ -114,4 +115,33 @@ const read = () => ctx.readPack('index',()=>{},'reload');
   button.onclick();
   assert.equal(reloads,1);
   console.log('PASS stalled startup, late success and WebGL loss recovery');
+}
+
+// The two public paths use the same minimal consent-only page counter.
+{
+const collector = html.match(/<script id="raceitup-pageviews">([\s\S]*?)<\/script>/)[1];
+function run(path='/', choice=null, privacy={}, query='', origin='https://raceitup.prateekdubey.in') {
+  const posts=[], controls={details:{},'#status':{},'#allow':{},'#decline':{}};
+  const window={addEventListener(){}}; window.top=window;
+  const ctx={window,location:{origin,pathname:path,search:query},navigator:privacy,URL,URLSearchParams,
+    localStorage:{getItem:()=>choice,setItem:(_,v)=>{choice=v;}},
+    document:{referrer:'',getElementById:()=>({attachShadow:()=>({querySelector:s=>controls[s]})})},
+    innerWidth:1200,fetch:(url,options)=>{posts.push([url,options]);return Promise.resolve({status:204});}};
+  vm.runInNewContext(collector,ctx);
+  return {posts,controls,choice:()=>choice};
+}
+let a=run(); assert.equal(a.posts.length,0); a.controls['#decline'].onclick(); assert.equal(a.posts.length,0);
+a.controls['#allow'].onclick(); a.controls['#allow'].onclick(); assert.equal(a.posts.length,1);
+assert.equal(a.posts[0][0],'https://prateekdubey.in/pulse.php');
+assert.equal(a.posts[0][1].credentials,'omit');
+assert.deepEqual(JSON.parse(a.posts[0][1].body),{consent:true,path:'/',session:'',event:'page_view',value:0,source:'direct',device:'desktop'});
+let g=run('/run/',a.choice()); assert.equal(g.posts.length,1); assert.equal(JSON.parse(g.posts[0][1].body).path,'/run/');
+g=run('/run/'); assert.equal(g.posts.length,0); g.controls['#allow'].onclick(); assert.equal(g.posts.length,1);
+assert.equal(run('/run/','no').posts.length,0);
+assert.equal(run('/run/','yes',{globalPrivacyControl:true}).posts.length,0);
+assert.equal(run('/','yes',{doNotTrack:'1'}).posts.length,0);
+assert.equal(run('/private','yes').posts.length,0);
+assert.equal(run('/','yes',{},'', 'https://example.org').posts.length,0);
+assert.equal(JSON.parse(run('/run/','yes',{},'?pd_check=1').posts[0][1].body).event,'delivery_check');
+console.log('PASS: consent, decline, deduplication, website and direct game, DNT/GPC, restricted origin and path, delivery-check isolation');
 }
