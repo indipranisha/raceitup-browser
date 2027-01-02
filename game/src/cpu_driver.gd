@@ -55,9 +55,9 @@ const PACE_TRIM={
 const FOUR_CAR_TRIM={
 	1000: [10.,10.,3.],
 	2000: [6.,6.,5.],
-	2639: [7.,6.5,5.],
+	2639: [6.,6.5,5.],
 	3000: [5.,5.,5.],
-	5000: [5.,5.,5.5],
+	5000: [3.,3.5,5.5],
 }
 
 # Called once when building the field. No track-specific result selection,
@@ -67,7 +67,7 @@ func set_course(tier,metres):
 	if PACE_TRIM.has(distance):
 		pace+=(PACE_TRIM[distance][skill][tier]+FOUR_CAR_TRIM[distance][skill])*.001
 		# Account for the time drivers spend away from the marked exit.
-		pace+=[-.0065,-.0195,-.041][skill]
+		pace+=[-.0075,-.0205,-.041][skill]
 
 func reset_lane(index):
 	lane=index

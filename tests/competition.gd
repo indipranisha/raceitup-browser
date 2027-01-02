@@ -146,7 +146,21 @@ func marked_exits():
 		solo.distance=250.
 		check(not solo.pickups.racing and solo.line_factor()==1.,"Solo pace unaffected")
 
+func fixed_pace():
+	for skill in 3:
+		var f=race(0,21372,skill)
+		var other=race(0,21372,skill,4,8)
+		var original=[]
+		for i in range(1,4):
+			original.append(f.brains[i].pace)
+			check(f.brains[i].pace==other.brains[i].pace,"pace independent of player car")
+		launch(f)
+		for t in 360: f.step(true,false,0.,false,t>180)
+		for i in range(1,4):
+			check(f.brains[i].pace==original[i-1],"keep the pre-race pace through the opening sector")
+
 func _initialize():
+	fixed_pace()
 	marked_exits()
 	fairness_test()
 	pack_contact_test()
